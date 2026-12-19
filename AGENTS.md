@@ -1,0 +1,33 @@
+# Working on EduPlay
+
+This guidance applies to the whole repository. EduPlay is an interactive activity platform for primary school pupils and staff. Preserve classroom behavior, pupil privacy and saved work when changing the code.
+
+## Start here
+
+- Read the [README](README.md) for user workflows and [architecture](docs/architecture.md) for the current implementation.
+- For refactoring, find the relevant item in the [refactor plan](docs/refactor-plan.md). Keep changes focused on the requested work. The roadmap describes future work and does not authorize unrelated edits or live migrations.
+- Use [activity contracts](docs/activity-contracts.md) for template or scoring work, [the Supabase plan](docs/supabase-migration.md) for infrastructure work and [verification](docs/verification.md) for acceptance checks.
+- Inspect the working tree before editing. Preserve user changes. Distinguish the checked-in implementation from design proposals when they differ.
+
+## Repository conventions
+
+- Use npm and the checked-in lockfile. Follow the existing TypeScript, React and Next.js App Router conventions, including the `@/` alias for `src/`. Quote paths containing route groups or brackets in shell commands.
+- Keep route handlers under `src/app/api`, request schemas in `src/validators`, application logic in `src/services` and server actions in `src/actions`. Reuse shared permission and policy logic across both server entry points.
+- Validate incoming data at runtime. Prefer inferred schema types and explicit result types over new `any` values. Keep server credentials and database clients out of browser modules.
+- Treat [prisma/schema.prisma](prisma/schema.prisma) and migration history as the current data model. Make schema changes with new reviewed migrations. Preserve IDs, relationships, template codes and legacy payloads.
+- Keep template editors, players and metadata aligned with the matching directory under `public/templates`. Verify sample, preview, pupil play and saved review when changing a format.
+
+## Pupil data and permissions
+
+- Use synthetic records and isolated test services. Never commit secrets, real pupil data, private images, account exports or passwords. Keep sensitive values out of logs, test snapshots and reports.
+- Authorize on the server using the verified identity, current status, role and record ownership. Check publication and grade eligibility on pupil reads and submissions. Keep teacher previews separate from pupil attempts.
+- For scoring changes, validate answers and compute marks on the server. Preserve historical grades. Make retries safe and keep practice, preview and sample sessions free of progress writes.
+- Target Supabase Auth, Supabase PostgreSQL and Supabase Storage for all new backend integration work. Use Prisma for application tables initially. Do not require Firebase, Neon or EdgeStore accounts for the new development setup. Treat old integrations as migration references. Test changes with synthetic data in an isolated Supabase environment.
+
+## Checks and documentation
+
+Run the relevant checks from the repository root. Current commands include `npm ci`, `npx prisma validate`, `npx tsc --noEmit --incremental false` and `npm run build`. See [verification](docs/verification.md) for prerequisites, the interactive lint prompt and missing test harness. Check `package.json` again as tooling changes.
+
+For documentation changes, verify relative links, referenced source paths and `git diff --check`. For application changes, run the affected verification scenarios and report what passed, failed or could not be exercised. Do not claim live integration coverage from a build with dummy settings.
+
+Update the README when user-visible behavior changes. Keep deployment details in the appropriate technical document. Update the architecture and verification notes when implementation or commands change. Mark a refactor item complete only with supporting evidence.

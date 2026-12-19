@@ -1,10 +1,84 @@
-Services used
+# EduPlay
 
- Framework         : https://nextjs.org/
-  Backend (nextJS) : https://nodejs.org/
-  Frontend (nextJS): https://react.dev/
- <!-- Authentication    : https://authjs.dev/ -->
- Database_orm      : https://prisma.io/
- Schema_validation : https://zod.dev/
- Database_server   : https://neon.com/
- File_server       : https://edgestore.dev/
+EduPlay is a web app for primary schools. Teachers turn curriculum topics into interactive activities for Grades 1–5. Pupils practise at their own pace, get immediate feedback and revisit their scored work.
+
+A teacher can use the same sorting template to teach food groups in Science or even and odd numbers in Mathematics. The teacher chooses the items, categories and instructions. EduPlay supplies the editor, the activity player and the feedback screen.
+
+## Who uses EduPlay?
+
+| Role | What they can do |
+| --- | --- |
+| Pupil | Browse activities, practise, submit scored work, review answers, track progress and read notifications. |
+| Teacher | Explore samples, create activities, preview saved work, filter the activity library and manage a profile. |
+| Administrator | Use the teacher tools, register users individually or from Excel, manage roles and account status, synchronize templates and control publication. |
+
+The code also defines a **Demonstrator** staff role. Access varies between screens and server operations, so its classroom workflow is still incomplete.
+
+## From a curriculum topic to a classroom activity
+
+1. **Choose a format.** In **Templates**, open a sample and try it as a pupil would. Select **Template** on the sample to start creating an activity.
+2. **Write the activity.** Add a section, title and instructions. Enter the content for the chosen format and attach images where supported.
+3. **Set the audience.** Choose a grade, subject and difficulty. Enable **Scored** to save a pupil's result. Leave it off for practice.
+4. **Preview and publish.** Saving creates an unpublished activity and opens a preview. An administrator can publish it, withdraw it, mark it deleted or restore it to an unpublished state.
+5. **Learn and review.** Pupils browse the published library for their grade and earlier grades. Opening a completed activity brings up the pupil's saved work.
+
+### Activity formats
+
+| Template | What the teacher prepares | What the pupil does |
+| --- | --- | --- |
+| **Sort Items** | Named baskets and a set of words or pictures | Drags each item into a basket, then checks the grouping. |
+| **Fill Words** | A passage with missing words, a word bank and optional extra choices | Types words into the gaps and checks the completed passage. |
+| **Name Items** | Pictures, expected names and an optional answer list | Types a name for each picture. |
+
+All three formats share instructions, reset controls, answer feedback and a result screen. In practice mode, the guide displays a summary based on the pupil's current answers.
+
+### Organizing the library
+
+| Field | Available choices |
+| --- | --- |
+| Grade | 1 through 5 |
+| Subject | Common, Mathematics, Science, English |
+| Difficulty | Easy, Medium, Hard |
+| Section | Teacher-defined text, such as “2. Living things” |
+| Publication | Unpublished, published or deleted |
+
+Teachers can search by title or section and filter by subject, grade, difficulty and status. Pupils can filter by completion and see badges for new and scored activities.
+
+## Practice, assessment and progress
+
+| Mode | Feedback | Saved progress |
+| --- | --- | --- |
+| Template sample or teacher preview | Try the exercise and check answers | None |
+| Pupil practice | Check answers, reset and try again | None |
+| Scored activity | Submit answers and see a result | Intended to save one result per pupil and activity |
+| Review | Reopen the saved answers and score | Preserves the original record |
+
+The pupil dashboard summarizes completed scored activities, average score, strongest subject, subject breakdown, recent work and achievements. Practice sessions do not count toward these totals. Notifications can target individuals or a group, with read status tracked per account.
+
+## Current scope
+
+EduPlay organizes individual activities by grade, subject and section. Class enrolment, assigned sequences of lessons, a teacher gradebook and parent accounts are outside the current feature set. The **Games** button links to a separately configured destination.
+
+**Readiness for school use.** The current code needs work on pupil record access, score verification, account handling and progress reporting before use with real pupil data. The [refactor plan](docs/refactor-plan.md) tracks these changes. The planned backend uses Supabase Auth, PostgreSQL and Storage. The migration is pending.
+
+## Inside the project
+
+The application uses Next.js App Router, React, TypeScript and Tailwind CSS. It stores curriculum content and progress in PostgreSQL through Prisma. Each activity format pairs an editor and a player with metadata and a sample.
+
+| Location | Responsibility |
+| --- | --- |
+| [src/app](src/app) | Sign-in, teacher and pupil pages, and API routes |
+| [src/components](src/components) | Shared interface, navigation, activity layouts and feedback |
+| [src/templates](src/templates) | Editors, players and sample activities |
+| [src/validators](src/validators), [src/services](src/services), [src/actions](src/actions) | Request validation, application logic and server operations |
+| [prisma](prisma) | Data model and migration history |
+| [public/templates](public/templates) | Template artwork and example images |
+
+## Developer documentation
+
+- [Architecture and current behavior](docs/architecture.md) maps a request from the page to the database.
+- [Refactor plan](docs/refactor-plan.md) lists work in dependency order and defines completion criteria.
+- [Activity contracts](docs/activity-contracts.md) explains how to evolve templates and preserve saved answers.
+- [Supabase migration plan](docs/supabase-migration.md) covers the proposed transition and recovery steps.
+- [Verification plan](docs/verification.md) contains local checks and classroom regression scenarios.
+- [Contributor and agent guidance](AGENTS.md) explains how to work in the repository.

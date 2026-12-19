@@ -1,0 +1,82 @@
+# EduPlay refactor plan
+
+**Status** — Proposed. No implementation phase has been completed by writing this plan.
+
+**Goal** — Preserve the three classroom activities and their saved history while making pupil access, assessment and a Supabase transition independently testable. Keep the current Next.js application and incrementally replace the parts that need work.
+
+Read the [architecture](architecture.md) first. Use the check IDs in the [verification plan](verification.md) to record evidence as work lands. Each numbered item below can be a separate change. Check it off only after its acceptance checks pass.
+
+## Sequence and dependencies
+
+| Phase | Depends on | Outcome |
+| --- | --- | --- |
+| R0 | Existing checkout | Reproducible Supabase development setup and patched framework |
+| R1 | R0 test harness | Supabase Auth and Storage integrated with pupil access controls |
+| R2 | R1 identity and access rules | Server-verified scores and compatible review |
+| R3 | R1 for filtering, R2 for final dashboard totals | Reliable progress reports and clear classroom controls |
+| R4 | R0 for rehearsal, R1–R3 for live transition | Verified Supabase migration with a recovery path |
+| R5 | R4 acceptance for each migrated component | Retired dependencies and a repeatable release process |
+
+Start with **R0.1**. If a deployment is still accessible, prioritize the framework patch and restrict access to affected features while the remaining fixes are prepared. Rehearse data movement on synthetic records alongside the application changes. Keep the production switch separate from the grading change.
+
+## R0 · Set up development on Supabase
+
+- [ ] **R0.1** Add a noninteractive lint configuration, a type-check script, a test runner and synthetic fixtures. Capture the two observed reporting errors as regression cases. Record current passing behavior for template samples and saved reviews.
+- [ ] **R0.2** Upgrade the pinned Next.js 15.3.3 and related React packages to compatible, supported patched versions. Review the [Next.js security advisory](https://nextjs.org/blog/CVE-2025-66478), update the lockfile and verify route generation. Handle unrelated package updates separately.
+- [ ] **R0.3** Remove the unused AI route or make it explicitly opt-in with lazy initialization and access limits. Remove build-time dependencies on the retiring services. Keep isolated tests independent of real accounts.
+- [ ] **R0.4** Document a local or disposable Supabase setup for PostgreSQL, Auth and Storage. Provide an `.env.example` with placeholders. Apply the Prisma migrations to an empty test database, prepare separate private buckets for profile photos and lesson media, and seed synthetic identities, linked profiles and the three templates. Repair the missing seed entry and verify that rerunning it creates no duplicates.
+
+**Exit** — V0 passes without Firebase, Neon, EdgeStore or AI credentials. The synthetic administrator, pupils, templates and test buckets exist in Supabase. R1 connects these fixtures to the application screens.
+
+## R1 · Protect accounts and pupil work
+
+- [ ] **R1.1** Replace Firebase sign-in, session handling and account administration with Supabase Auth. Resolve a verified session to an application user, current status and linked profile in one server helper. Require staff roles on staff operations. Deny missing or inconsistent profiles before querying records. Derive self-service profile access from the session.
+- [ ] **R1.2** Share pupil eligibility rules across activity list, detail and submission. Keep staff preview explicit. Scope progress detail and summary to the authenticated pupil. Enforce publication changes on the server and show the corresponding controls only to administrators.
+- [ ] **R1.3** Remove passwords from registration responses, logs and clipboard output. Use one-time setup for new accounts. Render imported text safely, preflight duplicate rows and make partial account creation recoverable on retry.
+- [ ] **R1.4** Replace the EdgeStore upload hook and route with Supabase Storage. Separate private profile images from lesson assets. Restrict upload access, content types and size on the server. Use built-in avatars while private access is unavailable. Audit existing photo references.
+
+**Exit** — V1–V4 pass for two different pupils and all staff roles. Missing identities, forbidden content and incomplete registrations fail safely. No credential appears in logs or administrator summaries.
+
+## R2 · Move assessment to the server
+
+- [ ] **R2.1** Implement the [activity contracts](activity-contracts.md) for Fill Words first. It needs no media uploads. Add a legacy reader, a pupil-safe prompt, an answer parser, a scorer and a saved-review fixture.
+- [ ] **R2.2** Apply the pattern to Name Items and Sort Items. Give each item a stable ID. Validate author input and submitted answers for the specific format. Keep samples, previews and practice free of progress writes.
+- [ ] **R2.3** Switch scored submissions to answers only. Recheck eligibility and content revision when saving. Preserve original results for historical records. Inventory duplicate pupil/activity pairs, resolve them under an explicit retention decision and then enforce the single-result rule in the database.
+- [ ] **R2.4** Make duplicate submissions return the original result or a clear conflict. Distinguish a failed save from a successful result in the player. Keep legacy review available through the transition.
+
+**Exit** — V5–V7 pass for every template. Concurrent submissions create one saved result. Existing reviews remain readable without recomputing grades.
+
+## R3 · Repair reporting and classroom usability
+
+- [ ] **R3.1** In [activitiesService](../src/services/activities/activitiesService.ts), use the same pupil-specific completion condition for count and selection before pagination. Apply deterministic ordering and reset the page when filters change.
+- [ ] **R3.2** In [progressService](../src/services/progress/progressService.ts), order recent work by submission time. Normalize subject scores against possible points, handle empty totals and label the dashboard count as scored completions.
+- [ ] **R3.3** Require at least one actual blank in Fill Words. Use neutral accessible labels, independent answer ordering and feedback beyond color. Check touch, keyboard and small-screen controls. Provide clear loading, empty and retry states.
+- [ ] **R3.4** Make template sync repeatable for changed metadata. Preserve teacher activities and history. Consolidate duplicated filters and pagination only after pupil and staff behavior is covered.
+
+**Exit** — V8–V10 pass. A teacher can create and preview each format, an administrator can publish it, and a pupil can complete and reopen it.
+
+## R4 · Verify the Supabase transition and switch over
+
+- [ ] **R4.1** Inventory any existing records, accounts and files. Decide which historical data to import and define a recovery window. Rehearse the [migration plan](supabase-migration.md) using synthetic records.
+- [ ] **R4.2** Prepare the target Supabase PostgreSQL database with Prisma. Verify the schema and any imported records, permissions and saved work.
+- [ ] **R4.3** Verify Supabase Auth account linkage and Supabase Storage media references. Rehearse sign-in recovery, media access and rollback. Switch the application after all three services pass verification.
+
+**Exit** — V11 passes for PostgreSQL, Auth and Storage. The application runs with all three previous providers disconnected. Record reconciliation results, restore rehearsal and the decision to proceed.
+
+## R5 · Finish the transition
+
+- [ ] **R5.1** After the agreed recovery window, remove retired adapters, dependencies, configuration entries and obsolete jobs. Retain the migration record and recovery evidence without credentials or pupil data.
+- [ ] **R5.2** Update the README, architecture, agent guidance and local setup to match the running system. Run the full verification matrix against a fresh environment.
+
+**Exit** — The documented setup reproduces the application and all selected workflows pass without the retired services.
+
+## Decisions to record before implementation reaches them
+
+| Decision | Proposed default | Needed by |
+| --- | --- | --- |
+| Demonstrator permissions | Allow sample viewing only until a broader use case is defined. | R1.1 |
+| Access to withdrawn activities | Disable new attempts. Let pupils review their own saved work unless retention policy requires withdrawal. | R1.2 |
+| Saved attempt policy | Keep one scored result per pupil and activity. Allow unlimited unsaved practice. Preserve disputed duplicates for review. | R2.3 |
+| Historical import | Preserve any existing records, accounts and files pending an inventory. A fresh installation can start with empty application tables and bundled templates. | R4.1 |
+
+Record the selected option, rationale, impacted tests and date here when a decision is made. Class enrolment, assignments, new templates, parent accounts and teacher reporting are separate product work.
