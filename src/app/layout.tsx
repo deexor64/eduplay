@@ -15,7 +15,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "EduPlay",
-  description: "Interactive Learning System from Nakano",
+  description: "Interactive learning activities for primary school pupils and teachers.",
+  icons: { icon: "/images/student/activities.png" },
 };
 
 export default function RootLayout({

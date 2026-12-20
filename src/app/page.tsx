@@ -32,8 +32,8 @@ export default function Landing() {
             <div className="flex items-center justify-center mb-4 gap-4 mt-16">
               {/* logo */}
               <img
-                src="/images/nakano-logo.png"
-                alt="NAKANO Logo"
+                src="/images/student/activities.png"
+                alt=""
                 className={`w-25 h-25 object-cover ${styles.logoHover}`}
                 style={{ minWidth: '3.5rem' }}
               />
@@ -52,12 +52,12 @@ export default function Landing() {
           <div className={`${styles.fadeInUp} ${styles.animate} ${styles.delay1} max-w-3xl mx-auto mb-4`}>
             <div className={`bg-white/20 backdrop-blur-md rounded-2xl p-8 shadow-xl border border-white/30 ${styles.breathe} `}>
               <h3 className="text-xl font-extrabold text-white mb-4 drop-shadow-lg">
-                Welcome to NAKANO Learning Platform
+                Welcome to EduPlay
               </h3>
               {[
-                "At NAKANO, we believe in creating meaningful learning experiences that inspire curiosity and foster growth.",
+                "Explore new topics with interactive activities for primary school pupils.",
                 "Our interactive platform connects teachers, students, and parents in a collaborative educational ecosystem.",
-                "Whether you're an educator crafting engaging lessons, a student exploring new concepts, or a parent supporting your child's journey, NAKANO provides the tools and insights you need for success."
+                "Teachers can create lessons, and pupils can practise at their own pace and review their work."
               ].map((line, i) => (
                 <p
                   key={i}
@@ -109,7 +109,7 @@ export default function Landing() {
           <div className="max-w-6xl mx-auto text-center">
             <div className={`${styles.slideUp} mb-4`} style={{ animationDelay: '0.2s' }}>
               <h4 className="text-xl font-semibold mb-2">
-                <a href="#" className={styles.footerLink}>NAKANO Learning Platform</a>
+                <a href="#" className={styles.footerLink}>EduPlay</a>
               </h4>
               <p className="text-white/70 text-sm">
                 Empowering education through interactive technology
@@ -117,7 +117,7 @@ export default function Landing() {
             </div>
             <div className="border-t border-white/20 pt-4">
               <p className={`${styles.slideUp} text-white/60 text-sm`} style={{ animationDelay: '0.4s' }}>
-                © 2024 <a href="#" className={styles.footerLink}>NAKANO Interactive Learning Software</a>. All rights reserved.
+                © 2024 <a href="#" className={styles.footerLink}>EduPlay</a>. All rights reserved.
               </p>
             </div>
           </div>
