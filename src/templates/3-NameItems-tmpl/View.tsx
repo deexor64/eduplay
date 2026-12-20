@@ -1,5 +1,6 @@
 "use client";
 
+import PrivateImage from "@/components/shared/PrivateImage";
 import { ViewActivityProps } from "@/components/templates/ViewActivityLayout";
 import { useEffect, useState } from "react";
 import { ActivityDataType } from "./Create";
@@ -26,13 +27,20 @@ Activity input example - Student progress
 */
 
 export default function NameItems(props: ViewActivityProps) {
-  const { activityData, resetActivity, resultIndicator, setResetActivity, setResultValidation, setResultData } = props;
+  const {
+    activityData,
+    resetActivity,
+    resultIndicator,
+    setResetActivity,
+    setResultValidation,
+    setResultData,
+  } = props;
 
   // Central state for all activity data
   const [nameData, setNameData] = useState<ActivityDataType & { answers?: string[] }>({
     items: [],
     showAnswerList: true,
-    answers: []
+    answers: [],
   });
 
   // Track student answers
@@ -62,22 +70,28 @@ export default function NameItems(props: ViewActivityProps) {
 
   // Validation effect
   useEffect(() => {
-    const filledCount = answers.filter(answer => answer.trim()).length;
+    const filledCount = answers.filter((answer) => answer.trim()).length;
     const totalItems = nameData.items.length;
 
     if (filledCount === 0) {
       setResultValidation({ status: false, message: "Please name all items." });
     } else if (filledCount < totalItems) {
-      setResultValidation({ status: false, message: `You still have ${totalItems - filledCount} items left to name.` });
+      setResultValidation({
+        status: false,
+        message: `You still have ${totalItems - filledCount} items left to name.`,
+      });
     } else {
-      setResultValidation({ status: true, message: "All items have been named! You can submit your answers." });
+      setResultValidation({
+        status: true,
+        message: "All items have been named! You can submit your answers.",
+      });
     }
   }, [answers, nameData.items.length, setResultValidation]);
 
   // Result reporting effect
   useEffect(() => {
     let correctAnswers = 0;
-    let totalAnswers = answers.filter(answer => answer.trim()).length;
+    let totalAnswers = answers.filter((answer) => answer.trim()).length;
 
     answers.forEach((answer, index) => {
       if (answer.trim()) {
@@ -94,18 +108,18 @@ export default function NameItems(props: ViewActivityProps) {
       score: {
         baseScore: score,
         maxScore: 100,
-        summery: summary
+        summery: summary,
       },
       data: {
         ...nameData,
-        answers: answers
-      }
+        answers: answers,
+      },
     });
   }, [answers, nameData, setResultData]);
 
   // Handle answer input
   function handleAnswerChange(index: number, value: string) {
-    setAnswers(prev => {
+    setAnswers((prev) => {
       const newAnswers = [...prev];
       newAnswers[index] = value;
       return newAnswers;
@@ -115,16 +129,16 @@ export default function NameItems(props: ViewActivityProps) {
   // Get input styling based on result indicator state
   function getInputStyling(index: number): string {
     const answer = answers[index];
-    if (!answer) return 'bg-white border-gray-300';
+    if (!answer) return "bg-white border-gray-300";
 
     if (resultIndicator) {
       const isCorrect = answer.toLowerCase() === nameData.items[index].name.toLowerCase();
       return isCorrect
-        ? 'border-green-500 bg-green-50 text-green-800'
-        : 'border-red-500 bg-red-50 text-red-800';
+        ? "border-green-500 bg-green-50 text-green-800"
+        : "border-red-500 bg-red-50 text-red-800";
     }
 
-    return 'border-blue-300';
+    return "border-blue-300";
   }
 
   return (
@@ -136,7 +150,7 @@ export default function NameItems(props: ViewActivityProps) {
         {nameData.items.map((item, index) => (
           <div key={index} className="bg-white/10 p-4 rounded-lg  shadow-md">
             <div className="aspect-square mb-4 bg-white rounded border border-gray-400 flex items-center justify-center overflow-hidden">
-              <img
+              <PrivateImage
                 src={item.image}
                 alt={`Item ${index + 1}`}
                 className="max-h-full max-w-full object-contain"

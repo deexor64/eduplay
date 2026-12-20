@@ -1,6 +1,6 @@
 # EduPlay architecture
 
-This page describes the application after R0. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
+This page describes the application after R1. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
 
 ## Request paths
 
@@ -8,14 +8,14 @@ This page describes the application after R0. The [refactor plan](refactor-plan.
 Teacher or pupil page
   ├─ React components → fetch → App Router handler → validator → service → Prisma → PostgreSQL
   ├─ React components → server action → permission check → database or identity service
-  └─ Editor or profile → upload hook → file service → URL stored with application data
+  └─ Editor or profile → upload hook → /api/media → private Storage → stable key in application data
 ```
 
 The route groups `(withnavigator)` and `(nonavigator)` control layout. They do not appear in URLs. The latter keeps the editor and player separate from the portal navigation.
 
 | Workflow | Page or component | Server entry point | Record affected |
 | --- | --- | --- | --- |
-| Sign in and load profile | `/auth/signin`, `AuthProvider` | `GET /api/profile`, `getNavigatorInfo` | User and linked staff or pupil record |
+| Sign in and load profile | `/auth/signin`, `AuthProvider` | `GET /api/session`, `GET /api/profile`, `getNavigatorInfo` | User and linked staff or pupil record |
 | Register and administer | `/teacher/register`, `/teacher/users` | `POST /api/register`, `GET /api/users`, `updateUserInfo`, `updateUserStatus` | User, Teacher or Student |
 | Browse and sample | `/teacher/templates` | `GET /api/templates`, `GET /api/templates/sample`, `syncTemplates` | Template |
 | Create and preview | `CreateActivityLayout`, `ViewActivityLayout` | `POST /api/activities`, `GET /api/activities/[activityID]` | Activity |
@@ -26,17 +26,17 @@ The route groups `(withnavigator)` and `(nonavigator)` control layout. They do n
 
 ## Development environment
 
-The [development setup](development.md) initializes a private Supabase PostgreSQL schema, Auth fixtures and private Storage buckets. Synthetic Auth identities link to application users by UUID. Database access for the seed uses the migration owner. Browser roles have no schema usage, and the application tables have row-level security enabled without browser policies. Access rules for normal users are R1 work.
-
-Next.js 16 builds without credentials. The legacy sign-in and file handlers below still serve configured installations. Without their settings, the portal displays a sign-in unavailable message and the upload API returns 503. Supabase sign-in and file access through EduPlay are pending R1.
+The [development setup](development.md) provisions synthetic Supabase identities, two private buckets and eight Prisma tables. The [initial migration](../prisma/migrations/0_init/migration.sql) enables row-level security on each table. Browser roles have no schema access or policies. Server checks are essential because the development database owner can bypass RLS. Building without settings is supported. Sign-in requires the public URL and publishable key.
 
 ## Identity and permissions
 
-[AuthProvider](../src/contexts/AuthProvider.tsx) reads Firebase claims and controls navigation. API validators extract the bearer token and server actions receive a token argument. Both use [userPermissionCheck](../src/lib/utils/userPermissionCheck.ts) to verify identity and compare claims.
+[AuthProvider](../src/contexts/AuthProvider.tsx) follows Supabase Auth events and obtains navigation state from [the session route](../src/app/api/session/route.ts). Browser code obtains the latest access token for each API call and server action. Only the [server client](../src/lib/supabaseServer.ts) uses the secret key.
 
-The application distinguishes `STUDENT` and `TEACHER` account types. Teacher roles are `ADMIN`, `TEACHER` and `DEMONSTRATOR`. Account status is `ACTIVE`, `SUSPENDED` or `DELETED`. Some screens and endpoints differ on which roles or statuses they accept. A successful token check alone does not establish ownership of the requested record.
+[The permission helper](../src/lib/utils/userPermissionCheck.ts) verifies the token with Auth, requires a confirmed email and live session, then resolves the unique User.authId. It rejects suspended, deleted, unlinked or ambiguous accounts. Staff need an allowed database role. Pupil profiles need a grade from 1 through 5. User.userID remains the stable application identifier. Prisma reads auth.sessions for logout and auth.users for registration recovery. Prisma migrations own neither provider table.
 
-[Registration](../src/services/register/registerService.ts) writes Firebase credentials and claims before creating a database user and linked profile. A failure between systems can leave an incomplete account. The user ID stored during registration is the Firebase UID, even though the Prisma field has a UUID default. Audit validators that assume every user ID is a UUID.
+- Administrators manage accounts, sync templates and publish activities. Teachers and administrators share authoring and preview. Demonstrators can browse and play samples.
+- [Eligibility](../src/services/activities/eligibility.ts) limits pupils to published work up to their grade. Staff detail requests explicitly select preview. A submission takes a shared lock on the activity and checks eligibility and scored mode before writing. [Saved reviews](../src/services/progress/getProgressService.ts) check pupil ownership independently of current publication. Profile, progress summary and notifications derive their scope from the session.
+- [Registration](../src/services/register/registerService.ts) checks conflicts for the entire batch. An Auth administrator creates an identity with a discarded random credential and a server-controlled fingerprint of the normalized row. A nested Prisma write links the account and profile. Supabase sends a one-time recovery link. Retries reuse only matching registrations. An interrupted email acknowledgement may cause a replacement link on retry.
 
 ## Data relationships
 
@@ -60,23 +60,8 @@ Activity status changes preserve the row. The [scheduled cleanup handler](../src
 3. [ViewActivityLayout](../src/components/templates/ViewActivityLayout.tsx) loads the player in `SAMPLE`, `PREVIEW`, `VIEW` or `PROGRESS` mode. Only scored pupil sessions attempt a progress write.
 4. Today, the player calculates the score. The [progress service](../src/services/progress/createProgressService.ts) stores it with the answer state. Review combines that state with current activity metadata. See [activity contracts](activity-contracts.md) for the planned separation.
 
-## Integration boundaries
+## Private media
 
-| Area | Source and behavior |
-| --- | --- |
-| Persistence | [Prisma client](../src/lib/prisma.ts) and [migration history](../prisma/migrations) manage application records. |
-| Identity | [Browser client](../src/lib/firebaseClient.ts) and [server identity client](../src/lib/firebaseAdmin.ts) handle sign-in, claims and account updates. |
-| Media | The [upload hook](../src/hooks/useFileStoreUploader.ts) uses the same EdgeStore bucket for activity images and pupil photos. Stored URLs can also appear inside saved JSON. |
-| Guidance | The [guide UI](../src/components/templates/view/Guide.tsx) displays a local summary. R0 removed the unused AI endpoint and dependency. |
+[Uploads](../src/app/api/media/route.ts) use raw image bodies. Active pupils and staff authors can upload their own photos. Only authors can upload lesson media. [Validation](../src/validators/media/image.ts) caps the stream at 5 MiB, checks the declared type against the decoder, limits pixels and re-encodes static JPEG, PNG and WebP files without their original metadata.
 
-## Target architecture
-
-The [Supabase migration](supabase-migration.md) replaces all three service integrations. The current code above remains the baseline until the corresponding changes land.
-
-| Responsibility | Target | Application boundary |
-| --- | --- | --- |
-| Sign-in and sessions | Supabase Auth | Next.js verifies the session and resolves the linked user, role and account status. |
-| Application records | Supabase PostgreSQL | Prisma initially manages application tables. Server operations enforce access and calculate scores. |
-| Uploaded files | Supabase Storage | Separate private pupil photos from lesson media. Store stable object references in application records. |
-
-R0 established an isolated environment for these services. R1 completes the application integrations. R4 handles any existing data and the live switch.
+Records store a category, Auth ID and random object filename. [PrivateImage](../src/components/shared/PrivateImage.tsx) fetches bytes with a bearer token and revokes the temporary browser URL when done. [Read checks](../src/services/media/access.ts) require the current owner's saved photo or a lesson reference on an authorized activity. Saved-review media must also occur in the source lesson because pupils supply their own answer JSON. Bundled artwork remains local. Legacy remote URLs are preserved in the database and need the [R4 media migration](supabase-migration.md) before display.

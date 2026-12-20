@@ -1,6 +1,6 @@
 # Development setup
 
-R0 uses Node.js 24, npm 11 and a dedicated Supabase Cloud project. Next.js runs on your computer. No additional Docker containers are needed. Keep synthetic data separate from classroom data.
+EduPlay uses Node.js 24, npm 11 and a dedicated Supabase Cloud project. Next.js runs on your computer. No additional Docker containers are needed. Keep synthetic data separate from classroom data.
 
 ## Check the application locally
 
@@ -15,7 +15,9 @@ npm run build
 npm run dev
 ```
 
-The install generates the Prisma client. The production build uses Next.js 16 and Turbopack. Allow network access for npm and the fonts fetched by Next.js. Open [the local homepage](http://localhost:3000). A fresh development setup shows a sign-in unavailable message until R1 connects Supabase Auth. The legacy upload endpoint responds with HTTP 503 when its credentials are absent. Do not provision the retired services to bypass this state.
+The install generates the Prisma client. The production build uses Next.js 16 and Turbopack. Allow network access for npm and the fonts fetched by Next.js. Open [the local homepage](http://localhost:3000). Sign-in is unavailable without Supabase configuration. The legacy upload route has been removed.
+
+Prettier is pinned in the lockfile. Supply the files or directories you want to format, for example `npm run format -- src/services/media` and `npm run format:check -- src/services/media`. The [configuration](../.prettierrc.json) uses two spaces, double quotes, semicolons and a target width of 100 columns. Avoid unrelated reformatting.
 
 The test runner executes the assertions for two known reporting defects as TODOs. Check the summary for failures separately from the TODO count. See [V8 and V9](verification.md). Tests use synthetic data and stubbed database calls.
 
@@ -24,9 +26,9 @@ The test runner executes the assertions for two known reporting defects as TODOs
 Use these steps only to bootstrap a dedicated development project. The confirmed EduPlay cloud project has already been initialized. A Supabase project can label its default branch Production even when the project is used exclusively for development. Never run the seed against a school database.
 
 1. Copy [.env.example](../.env.example) to `.env` if no file exists. Keep it out of Git. Use file permissions that limit access to your account.
-2. Set `NEXT_PUBLIC_SUPABASE_URL` to the project's HTTPS API URL. Its host begins with the project reference shown in the dashboard.
+2. Set `NEXT_PUBLIC_SUPABASE_URL` to the project's HTTPS API URL. Set `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the matching publishable key. Set `NEXT_PUBLIC_SITE_URL` to the application origin. Allow the exact `/auth/signin` and `/auth/setup` URLs under Auth redirect settings. Rebuild after changing public variables. For Google sign-in, enable the Google provider in Supabase and set `NEXT_PUBLIC_GOOGLE_SIGN_IN=true` before building. Keep the recovery email template pointed at the Supabase confirmation URL and configure SMTP and rate limits before batch delivery.
 3. Set `DATABASE_URL` using **Connect** in the dashboard. Choose the [direct connection or session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) on port 5432. URL-encode special characters in the database password. Set the query parameter `schema=eduplay_dev`. Preserve any other connection options.
-4. Set `SUPABASE_SECRET_KEY` to a server-only [secret key](https://supabase.com/docs/guides/getting-started/api-keys) from **Settings → API Keys**. Use a dedicated key for setup. Never put it in a public variable. Prisma needs the database URL, while the seed uses this separate key to administer Auth and Storage.
+4. Set `SUPABASE_SECRET_KEY` to a server-only [secret key](https://supabase.com/docs/guides/getting-started/api-keys) from **Settings → API Keys**. The server uses this key for Auth and private Storage. Never put it in a public variable. The runtime database connection needs access to the private application tables and read access to the required columns in auth.sessions and auth.users. Separate the runtime and migration permissions before deployment.
 5. Validate the schema and run the guarded setup, substituting the same project reference in both npm commands below. For the first run use `setup:dev`. Use `seed:dev` for a later fixture-only check.
 
 ```sh
@@ -35,7 +37,7 @@ npm run setup:dev -- --project=YOUR_PROJECT_REF
 npm run seed:dev -- --project=YOUR_PROJECT_REF
 ```
 
-The setup validates the project reference against both URLs, checks for unrelated identities and buckets, applies checked-in Prisma migrations with `migrate deploy`, then runs the seed. It requires a private `eduplay_dev` schema and rejects production mode. No database reset is involved. If setup stops, inspect the reported stage and correct the configuration or fixture mismatch. Running it again reuses matching identities without changing passwords or replacing existing templates.
+Fresh projects use the single [initial migration](../prisma/migrations/0_init/migration.sql). Read [development baseline reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) before using the setup on a pre-R1 schema. The setup validates the project reference against both URLs, checks for unrelated identities and buckets, applies checked-in Prisma migrations with `migrate deploy`, then runs the seed. It requires a private `eduplay_dev` schema and rejects production mode. No database reset is involved. If setup stops, inspect the reported stage and correct the configuration or fixture mismatch. Running it again reuses matching identities without changing passwords or replacing existing templates.
 
 ## Expected development state
 
@@ -48,4 +50,15 @@ The setup validates the project reference against both URLs, checks for unrelate
 
 The seed confirms synthetic identities through the admin API. It generates separate random passwords and discards them. It sends no invitation emails. For future sign-in tests, set a fresh password for a test identity using the Auth dashboard. Never store it in Git. Keep database credentials and administrative keys out of browser code.
 
-R1 will implement the sign-in and storage flows. It will also need to enforce role and ownership checks on server operations. A working seed alone does not verify classroom access.
+### Optional dashboard accounts
+
+To add a Grade 2 pupil and a teacher to a synthetic development project, supply `EDUPLAY_DEMO_PASSWORD` only to the guarded seed process. It creates `student@example.com` and `teacher@example.com` with the supplied password. Omit the variable on later runs. The seed recognizes these two fixtures by their server-controlled marker and leaves existing credentials unchanged. Never commit the password or enable these accounts in a school environment.
+
+## Optional local integration suite
+
+Use a disposable Supabase CLI stack with Docker for [the local checks](../tests/local-supabase.ts). It writes synthetic accounts, deliberately inconsistent profiles, lessons, submissions and media. Do not use the cloud project for this suite.
+
+1. Initialize a separate local Supabase project with the CLI. Use API port 57321, database port 57322 and Mailpit port 57324. Set the Auth site URL to `http://127.0.0.1:3711` and allow `http://127.0.0.1:3711/auth/setup`. Enable email recovery and allow enough local mail for the test. Start the local stack with Auth, Storage and Mailpit.
+2. In a private shell, set the five variables from [.env.example](../.env.example) using the local stack's settings. Use `http://127.0.0.1:57321`, the CLI database URL on 127.0.0.1 with `?schema=eduplay_dev`, the local publishable and secret keys, and the site URL above. Keep secrets out of command history. The local guard rejects cloud URLs.
+3. Run `npm run setup:dev -- --project=local`, `npm run seed:dev -- --project=local` and the setup again before adding any non-seed records. The seed deliberately stops if unexpected identities exist.
+4. With these same variables run `npm run build` and `npm start -- -p 3711 -H 127.0.0.1`. Run `npm run test:local` in a second shell using the same local settings. The suite uses generated local sessions and leaves synthetic data in this disposable stack. Stop the local server and stack when done. Rebuild with your regular settings before using the application again.

@@ -18,11 +18,9 @@ interface MiniProfileProps {
 }
 
 export default function MiniProfile(props: MiniProfileProps) {
-  
   const { showPreview, setShowProfile, userType, user, handleUpdateUserInfo } = props;
 
   if (!showPreview) return null;
-  
 
   const [formData, setFormData] = useState({
     email: user.email,
@@ -35,16 +33,18 @@ export default function MiniProfile(props: MiniProfileProps) {
     if (e.target === e.currentTarget) setShowProfile(false);
   };
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: (name == "grade" ? parseInt(value): value) }));
+    setFormData((prev) => ({ ...prev, [name]: name == "grade" ? parseInt(value) : value }));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    handleUpdateUserInfo(user.userID, formData);
+    const { role, grade, ...common } = formData;
+    handleUpdateUserInfo(
+      user.userID,
+      userType === "TEACHER" ? { ...common, role } : { ...common, grade },
+    );
     setShowProfile(false);
   };
 
@@ -69,9 +69,7 @@ export default function MiniProfile(props: MiniProfileProps) {
         <form className="flex flex-col gap-4 flex-1" onSubmit={handleSubmit}>
           {/* Email */}
           <div>
-            <label className="block text-sm font-medium text-gray-700">
-              Email
-            </label>
+            <label className="block text-sm font-medium text-gray-700">Email</label>
             <input
               type="email"
               name="email"
@@ -83,9 +81,7 @@ export default function MiniProfile(props: MiniProfileProps) {
 
           {/* Index Number */}
           <div>
-            <label className="block text-sm font-medium text-gray-700">
-              Index Number
-            </label>
+            <label className="block text-sm font-medium text-gray-700">Index Number</label>
             <input
               type="text"
               name="indexNumber"
@@ -98,9 +94,7 @@ export default function MiniProfile(props: MiniProfileProps) {
           {/* Conditional: Teacher role */}
           {userType === "TEACHER" && (
             <div>
-              <label className="block text-sm font-medium text-gray-700">
-                Role
-              </label>
+              <label className="block text-sm font-medium text-gray-700">Role</label>
               <select
                 name="role"
                 value={formData.role}
@@ -108,7 +102,11 @@ export default function MiniProfile(props: MiniProfileProps) {
                 className="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
               >
                 {Object.values(TeacherRole).map((val) => {
-                  return <option key={val} value={val}>{toSentenceCase(val)}</option>;
+                  return (
+                    <option key={val} value={val}>
+                      {toSentenceCase(val)}
+                    </option>
+                  );
                 })}
               </select>
             </div>
@@ -117,9 +115,7 @@ export default function MiniProfile(props: MiniProfileProps) {
           {/* Conditional: Student grade */}
           {userType === "STUDENT" && (
             <div>
-              <label className="block text-sm font-medium text-gray-700">
-                Grade
-              </label>
+              <label className="block text-sm font-medium text-gray-700">Grade</label>
               <select
                 name="grade"
                 value={formData.grade}
@@ -127,7 +123,11 @@ export default function MiniProfile(props: MiniProfileProps) {
                 className="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
               >
                 {[1, 2, 3, 4, 5].map((val) => {
-                  return <option key={val} value={val}>{val}</option>;
+                  return (
+                    <option key={val} value={val}>
+                      {val}
+                    </option>
+                  );
                 })}
               </select>
             </div>

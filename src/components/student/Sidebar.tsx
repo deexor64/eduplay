@@ -1,16 +1,16 @@
 "use client";
 
-import React, { useContext, useEffect, useState } from "react";
+import PrivateImage from "@/components/shared/PrivateImage";
+import { useContext, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { signOut } from "firebase/auth";
-import { getClientAuth } from "@/lib/firebaseClient";
+import { browserAuth } from "@/lib/supabaseBrowser";
+import { accessToken } from "@/lib/supabaseBrowser";
 import { AuthContext } from "@/contexts/AuthProvider";
 import { getNavigatorInfo } from "@/actions/navigator/getNavigatorInfo";
 import Assistant from "./Assistant";
 
 export function LeftSidebar() {
-
   return (
     <div className="fixed top-0 left-0 h-full w-28 flex flex-col justify-evenly items-center pt-5 gap-8 z-40">
       {/* Activities */}
@@ -21,7 +21,12 @@ export function LeftSidebar() {
         </div>
       </Link>
       {/* Games */}
-      <Link href={process.env.NEXT_PUBLIC_GAME_URL || "/"} target="_blank" rel="noopener noreferrer" title="Games">
+      <Link
+        href={process.env.NEXT_PUBLIC_GAME_URL || "/"}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Games"
+      >
         <div className="transition-transform duration-200 hover:scale-110 drop-shadow-fuchsia-500 drop-shadow-xl  cursor-pointer bg-transparent rounded-lg flex flex-col items-center">
           <Image src="/images/student/games.png" alt="Settings" width={100} height={100} />
           <span className="mt-2 text-md text-gray-700 font-bold">Games</span>
@@ -39,35 +44,34 @@ export function LeftSidebar() {
 }
 
 export function RightSidebar() {
+  const { userID } = useContext(AuthContext);
 
-  const { userType, user } = useContext(AuthContext);
-  
   const [assistantMessage, setAssistantMessage] = useState<{
-    show: boolean,
-    text: string,
-    mood?: "happy" | "angry" | "sad" | "normal" | "scared" | "confused",
-    type?: "normal" | "error" | "success" | "warning" | "info",
-    question?: boolean,
-    onAnswer?: (answer: boolean) => void,
-  }>({show: false, text: ""});
+    show: boolean;
+    text: string;
+    mood?: "happy" | "angry" | "sad" | "normal" | "scared" | "confused";
+    type?: "normal" | "error" | "success" | "warning" | "info";
+    question?: boolean;
+    onAnswer?: (answer: boolean) => void;
+  }>({ show: false, text: "" });
 
   // User info shown on top
   const [navigatorInfo, setNavigatorInfo] = useState<{
-    displayPicUrl: string,
-    firstName: string,
-    lastName: string,
-    unreadCount?: number,
+    displayPicUrl: string;
+    firstName: string;
+    lastName: string;
+    unreadCount?: number;
   }>({
     displayPicUrl: "/images/student/avatar.png",
-    firstName: user?.displayName?.split(' ')[0] || '',
-    lastName: user?.displayName?.split(' ')[1] || '',
+    firstName: "",
+    lastName: "",
     unreadCount: 0,
-  })
+  });
 
   async function fetchNavigatorInfo() {
-    const token = await user?.getIdToken();
+    const token = await accessToken();
     try {
-      const info = await getNavigatorInfo(token!);
+      const info = await getNavigatorInfo(token);
       // merge fetched info with defaults so we always have a valid displayPicUrl
       setNavigatorInfo((prev) => ({
         ...prev,
@@ -81,7 +85,7 @@ export function RightSidebar() {
 
   useEffect(() => {
     fetchNavigatorInfo();
-  }, [user]);
+  }, [userID]);
 
   async function logOut() {
     setAssistantMessage({
@@ -90,12 +94,12 @@ export function RightSidebar() {
       question: true,
       onAnswer: (answer: boolean) => {
         if (answer) {
-          signOut(getClientAuth());
+          browserAuth().signOut({ scope: "local" });
           return;
         }
-        setAssistantMessage({show: false, text: ""});
-      }
-    })
+        setAssistantMessage({ show: false, text: "" });
+      },
+    });
   }
 
   return (
@@ -104,16 +108,24 @@ export function RightSidebar() {
       <Link href="/student/profile" title="Profile">
         <div className="flex flex-col items-center">
           <div className="w-[80px] h-[80px] rounded-full overflow-hidden relative border-2 border-stone-200">
-            <Image src={navigatorInfo.displayPicUrl} alt="You" fill className="object-cover"/>
+            <PrivateImage
+              photo
+              src={navigatorInfo.displayPicUrl}
+              alt="You"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
           </div>
           <span className="mt-2 text-md text-gray-700 font-bold">Profile</span>
         </div>
       </Link>
       {/* Notifications */}
       <Link href="/student/notifications" title="Notifications">
-        <div title="Notifications" className="relative transition-transform duration-200 hover:scale-110 drop-shadow-amber-400 drop-shadow-xl  cursor-pointer bg-transparent rounded-lg mt-5 flex flex-col items-center">
+        <div
+          title="Notifications"
+          className="relative transition-transform duration-200 hover:scale-110 drop-shadow-amber-400 drop-shadow-xl  cursor-pointer bg-transparent rounded-lg mt-5 flex flex-col items-center"
+        >
           <Image src="/images/student/envelop.png" alt="Notifications" width={60} height={60} />
-          { (navigatorInfo.unreadCount ?? 0) > 0 && (
+          {(navigatorInfo.unreadCount ?? 0) > 0 && (
             <span className="absolute -top-2 right-4 bg-amber-500 w-5 h-5 text-white text-xs rounded-full px-1 text-center">
               {/*{navigatorInfo.unreadCount}*/}
             </span>
@@ -122,17 +134,20 @@ export function RightSidebar() {
         </div>
       </Link>
       {/* Logout */}
-      <button title="Logout" onClick={logOut} className="transition-transform duration-200 hover:scale-110 drop-shadow-orange-600 drop-shadow-xl  cursor-pointer bg-transparent rounded-lg flex flex-col items-center">
+      <button
+        title="Logout"
+        onClick={logOut}
+        className="transition-transform duration-200 hover:scale-110 drop-shadow-orange-600 drop-shadow-xl  cursor-pointer bg-transparent rounded-lg flex flex-col items-center"
+      >
         <Image src="/images/student/logout.png" alt="Logout" width={70} height={70} />
         <span className="mt-2 text-md text-gray-700 font-bold">Logout</span>
       </button>
 
       {/* Assistant */}
       {/* Shown for notifications and error messages */}
-      { assistantMessage.show && 
-        <Assistant assistantMessage={assistantMessage} setAssistantMessage={setAssistantMessage} /> 
-      }
-
+      {assistantMessage.show && (
+        <Assistant assistantMessage={assistantMessage} setAssistantMessage={setAssistantMessage} />
+      )}
     </div>
   );
 }

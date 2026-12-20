@@ -1,6 +1,6 @@
 # EduPlay refactor plan
 
-**Status** — R0 completed on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R1–R5 are pending.
+**Status** — R0 and R1 completed locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R2–R5 are pending.
 
 **Goal** — Preserve the three classroom activities and their saved history while making pupil access, assessment and a Supabase transition independently testable. Keep the current Next.js application and incrementally replace the parts that need work.
 
@@ -17,7 +17,7 @@ Read the [architecture](architecture.md) first. Use the check IDs in the [verifi
 | R4 | R0 for rehearsal, R1–R3 for live transition | Verified Supabase migration with a recovery path |
 | R5 | R4 acceptance for each migrated component | Retired dependencies and a repeatable release process |
 
-Next up is **R1.1**. If a deployment is still accessible, prioritize the framework patch and restrict access to affected features while the remaining fixes are prepared. Rehearse data movement on synthetic records alongside the application changes. Keep the production switch separate from the grading change.
+Next up is **R2.1**. If a deployment is still accessible, prioritize the framework patch and restrict access to affected features while the remaining fixes are prepared. Rehearse data movement on synthetic records alongside the application changes. Keep the production switch separate from the grading change.
 
 ## R0 · Set up development on Supabase
 
@@ -30,12 +30,12 @@ Next up is **R1.1**. If a deployment is still accessible, prioritize the framewo
 
 ## R1 · Protect accounts and pupil work
 
-- [ ] **R1.1** Replace Firebase sign-in, session handling and account administration with Supabase Auth. Resolve a verified session to an application user, current status and linked profile in one server helper. Require staff roles on staff operations. Deny missing or inconsistent profiles before querying records. Derive self-service profile access from the session.
-- [ ] **R1.2** Share pupil eligibility rules across activity list, detail and submission. Keep staff preview explicit. Scope progress detail and summary to the authenticated pupil. Enforce publication changes on the server and show the corresponding controls only to administrators.
-- [ ] **R1.3** Remove passwords from registration responses, logs and clipboard output. Use one-time setup for new accounts. Render imported text safely, preflight duplicate rows and make partial account creation recoverable on retry.
-- [ ] **R1.4** Replace the EdgeStore upload hook and route with Supabase Storage. Separate private profile images from lesson assets. Restrict upload access, content types and size on the server. Use built-in avatars while private access is unavailable. Audit existing photo references.
+- [x] **R1.1** Replace Firebase sign-in, session handling and account administration with Supabase Auth. Resolve a verified session to an application user, current status and linked profile in one server helper. Require staff roles on staff operations. Deny missing or inconsistent profiles before querying records. Derive self-service profile access from the session.
+- [x] **R1.2** Share pupil eligibility rules across activity list, detail and submission. Keep staff preview explicit. Scope progress detail and summary to the authenticated pupil. Enforce publication changes on the server and show the corresponding controls only to administrators.
+- [x] **R1.3** Remove passwords from registration responses, logs and clipboard output. Use one-time setup for new accounts. Render imported text safely, preflight duplicate rows and make partial account creation recoverable on retry.
+- [x] **R1.4** Replace the EdgeStore upload hook and route with Supabase Storage. Separate private profile images from lesson assets. Restrict upload access, content types and size on the server. Use built-in avatars while private access is unavailable. Audit existing photo references.
 
-**Exit** — V1–V4 pass for two different pupils and all staff roles. Missing identities, forbidden content and incomplete registrations fail safely. No credential appears in logs or administrator summaries.
+**Exit verified locally** — [V1–V4 evidence](verification.md) covers two pupils, all staff roles and recovery from an incomplete registration. Hosted delivery, OAuth and a production runtime role still require deployment checks. The [R0 baseline reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) preserved existing IDs and migration history.
 
 ## R2 · Move assessment to the server
 
@@ -74,8 +74,8 @@ Next up is **R1.1**. If a deployment is still accessible, prioritize the framewo
 
 | Decision | Proposed default | Needed by |
 | --- | --- | --- |
-| Demonstrator permissions | Allow sample viewing only until a broader use case is defined. | R1.1 |
-| Access to withdrawn activities | Disable new attempts. Let pupils review their own saved work unless retention policy requires withdrawal. | R1.2 |
+| Demonstrator permissions | Selected 20 December 2026 for V1–V2. Allow template browsing and samples only to keep pupil records and authoring restricted. | R1.1 |
+| Access to withdrawn activities | Selected 20 December 2026 for V3. Disable attempts and keep owner-only review so withdrawal preserves saved work. | R1.2 |
 | Saved attempt policy | Keep one scored result per pupil and activity. Allow unlimited unsaved practice. Preserve disputed duplicates for review. | R2.3 |
 | Historical import | Preserve any existing records, accounts and files pending an inventory. A fresh installation can start with empty application tables and bundled templates. | R4.1 |
 

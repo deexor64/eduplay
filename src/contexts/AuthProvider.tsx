@@ -1,165 +1,95 @@
 "use client";
 
 import { usePathname, redirect } from "next/navigation";
-import { useEffect, useState, createContext } from "react";
-import { getIdTokenResult, User } from "firebase/auth";
-import { useAuthState } from "react-firebase-hooks/auth";
-import { getClientAuth } from "@/lib/firebaseClient";
-import { TeacherRole, UserStatus, UserType } from "@prisma/client";
+import { createContext, useEffect, useState } from "react";
+import type { TeacherRole, UserType } from "@prisma/client";
 import CatLoading from "@/components/shared/loading/CatLoading";
+import Unauthorized from "@/components/shared/loading/Unauthorized";
+import { browserAuth } from "@/lib/supabaseBrowser";
 
-/*
-
-  import { AuthProvider } from "@/contexts/AuthProvider";
-  
-  export default function Component() {
-    return (
-      <AuthProvider
-        userType={["TEACHER", "ADMIN"]} // allowed user types
-        role={[]}                       // allowed roles (empty = allow all)
-        status={["ACTIVE"]}             // allowed statuses
-      >
-        <ClientComponent />
-      </AuthProvider>
-    );
-  }
-
-*/
-
-/*
-  const { userID, email, userType, role, status, verified } = useContext(AuthContext);
-*/
-
-type AuthContextType = {
-  userID: string | undefined;
-  email: string | undefined;
-  userType: UserType | undefined;
-  role: TeacherRole | undefined;
-  status: UserStatus | undefined;
-  user: User | undefined;
+type Identity = {
+  userID: string;
+  email: string;
+  userType: UserType;
+  role?: TeacherRole;
+  status: "ACTIVE";
 };
 
-export const AuthContext = createContext<AuthContextType>({
-  userID: undefined,
-  email: undefined,
-  userType: undefined,
-  role: undefined,
-  status: undefined,
-  user: undefined,
-});
+export const AuthContext = createContext<Partial<Identity>>({});
 
-type AuthProps = { children: React.ReactNode, userType: string[], role: string[], status: string[] };
+export function AuthProvider({
+  children,
+  userType,
+}: {
+  children: React.ReactNode;
+  userType: UserType[];
+}) {
+  const path = usePathname();
+  const [account, setAccount] = useState<Identity | null>();
+  const [denied, setDenied] = useState(false);
+  const configured =
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const setup = path === "/auth/setup";
 
-export function AuthProvider(props: AuthProps) {
-  if (!process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
-    return (
-      <main className="mx-auto mt-16 max-w-lg rounded-xl bg-white p-6 text-gray-900">
-        <h1 className="text-xl font-bold">Sign-in is unavailable</h1>
-        <p>EduPlay is being upgraded. Please try again later.</p>
-      </main>
-    );
-  }
-  return <LegacyAuthProvider {...props} />;
-}
-
-function LegacyAuthProvider({ children, userType, role, status }: AuthProps) {
-  type UserToken = {
-    user_id: string | undefined;
-    email: string | undefined;
-    userType: UserType | undefined;
-    status: UserStatus | undefined;
-    role?: TeacherRole | undefined;
-  };
-  
-  const pathname = usePathname(); // current url
-  
-  const [user, loading] = useAuthState(getClientAuth());
-  const [claims, setClaims] = useState<UserToken | null>(null);
-  const [authorized, setAuthorized] = useState<boolean>(false);
-
-  // Redirect if not logged in or loading
   useEffect(() => {
-    
-    if (loading) return;
-  
-    if (!user) {
-      console.log("AUTH: No user");
-      
-      if (pathname.startsWith("/auth")) { 
-        setAuthorized(true);
+    if (!configured || setup) return;
+    let revision = 0;
+    const { data } = browserAuth().onAuthStateChange((_, session) => {
+      const current = ++revision;
+      if (!session) {
+        setAccount(null);
         return;
       }
-      
-      redirect("/auth/signin");
-      return;
-    }
-    
-    console.log("AUTH: User exists ");
-    console.log("AUTH: fetching claims");
-    
-    if (!claims) return;
-    console.log("AUTH: ", claims);
-    
-    if (pathname.startsWith("/auth")) { 
-      setAuthorized(true);
-      return;
-    }
-    
-    // Authenticate
-    if (!user.emailVerified) {
-      console.log("AUTH: Email not verified");
-      redirect("/auth/signin");
-      return;
-    }
-    
-    if ( userType.length > 0 &&  claims.userType &&  !userType.includes(claims.userType)) {
-      console.log("AUTH: User type not allowed");
-      redirect("/auth/signin");
-      return;
-    }
-  
-    if ( role.length > 0 && claims.role && !role.includes(claims.role)){
-      console.log("AUTH: Role not allowed");
-      redirect("/auth/signin");
-      return;
-    }
-    
-    if ( status.length > 0 && claims.status && !status.includes(claims.status)) {
-      console.log("AUTH: Status not allowed");
-      if (claims.status === "ACTIVE" || claims.status === "SUSPENDED") redirect(`/${claims.userType?.toLowerCase()}/profile`);
-      else redirect("/auth/signin");
-      return;
-    }
-    
-    // Set authorized status
-    setAuthorized(true);
-    
-  }, [user, claims, loading, userType, role, status]);
-  
-  useEffect(() => {
-    
-    if (!user) return;
-  
-    (async () => {
-      const token = await getIdTokenResult(user, true);
-      setClaims(token.claims as UserToken);
-    })();
-    
-  }, [user]);
+      fetch("/api/session", { headers: { Authorization: `Bearer ${session.access_token}` } })
+        .then(async (response) => {
+          if (!response.ok) throw new Error();
+          const identity = await response.json();
+          if (revision === current) {
+            setAccount(identity);
+            setDenied(false);
+          }
+        })
+        .catch(() => {
+          if (revision !== current) return;
+          setAccount(null);
+          setDenied(true);
+        });
+    });
+    return () => {
+      revision++;
+      data.subscription.unsubscribe();
+    };
+  }, [configured, setup, path]);
 
-  if (!authorized) return <CatLoading />;
+  if (!configured) return <main className="p-8">Sign-in is unavailable</main>;
+  if (setup) return children;
+  if (account === undefined) return <CatLoading />;
+  if (!account) {
+    if (path !== "/auth/signin") redirect("/auth/signin");
+    return (
+      <>
+        {denied && (
+          <p role="alert">
+            Account unavailable. Contact your administrator or sign in with another account.
+          </p>
+        )}
+        {children}
+      </>
+    );
+  }
 
-  return user && claims ? (
-    <AuthContext.Provider value={{ userID: claims.user_id, email: claims.email, 
-      userType: claims.userType, role: claims.role, 
-      status: claims.status as UserStatus, user: user }}>
-      {children}
-    </AuthContext.Provider>
-  ) : (
-    <AuthContext.Provider value={{ userID: undefined, email: undefined, 
-      userType: undefined, role: undefined, status: undefined, user: undefined }}>
+  const demo = account.role === "DEMONSTRATOR";
+  if (path === "/auth/signin")
+    redirect(demo ? "/teacher/templates" : `/${account.userType.toLowerCase()}/activities`);
+  if (
+    !userType.includes(account.userType) ||
+    (demo && !/^\/teacher\/templates(\/[^/]+\/sample)?$/.test(path))
+  ) {
+    return <Unauthorized />;
+  }
+  return (
+    <AuthContext.Provider key={account.userID} value={account}>
       {children}
     </AuthContext.Provider>
   );
-  
 }

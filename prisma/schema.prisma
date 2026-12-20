@@ -32,6 +32,7 @@ enum UserStatus {
 }
 
 model User {
+  authId        String?    @unique @db.Uuid
   userID        String     @id @default(uuid())
   firstName     String
   lastName      String

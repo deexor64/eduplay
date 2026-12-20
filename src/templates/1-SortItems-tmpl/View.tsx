@@ -1,5 +1,6 @@
 "use client";
 
+import PrivateImage from "@/components/shared/PrivateImage";
 import { ViewActivityProps } from "@/components/templates/ViewActivityLayout";
 import { useEffect, useState } from "react";
 import { DndContext, rectIntersection, useDroppable, useDraggable } from "@dnd-kit/core";
@@ -16,7 +17,7 @@ Activity input example - Fresh activity
     { "basket": "Vegetables", "type": "text", "value": "Carrot" }
   ],
   "baskets": [
-    { 
+    {
       "basket": "Fruits",
       "items": []
     },
@@ -34,7 +35,7 @@ Activity input example - Student progress
 {
   "box": [],
   "baskets": [
-    { 
+    {
       "basket": "Fruits",
       "items": [
         { "basket": "Fruits", "type": "image", "value": "https://example.com/apple.jpg", "label": "Apple" },
@@ -58,7 +59,7 @@ Activity output example
 {
   "box": [],
   "baskets": [
-    { 
+    {
       "basket": "Fruits",
       "items": [
         { "basket": "Fruits", "type": "text", "value": "Apple" },
@@ -84,16 +85,20 @@ function TextItem(props: { id: string; value: string }) {
 // image component
 function ImageItem(props: { src: string; alt: string }) {
   return (
-    <img src={`${props.src}`} alt={props.alt} referrerPolicy="no-referrer"
-      className="h-20 w-fit object-contain" />
+    <PrivateImage
+      src={`${props.src}`}
+      alt={props.alt}
+      referrerPolicy="no-referrer"
+      className="h-20 w-fit object-contain"
+    />
   );
 }
 
 // draggble
-function DraggableItem(props: { 
-  id: string; 
-  type: string; 
-  value: string; 
+function DraggableItem(props: {
+  id: string;
+  type: string;
+  value: string;
   intendedBasket: string;
   currentBasket?: string;
   resultIndicator?: boolean;
@@ -102,20 +107,18 @@ function DraggableItem(props: {
     id: props.id,
   });
   const style = {
-    transform: transform
-      ? `translate(${transform.x}px, ${transform.y}px)`
-      : undefined,
+    transform: transform ? `translate(${transform.x}px, ${transform.y}px)` : undefined,
   };
 
   // Check if item is in correct basket
   const isCorrect = props.currentBasket ? props.intendedBasket === props.currentBasket : true;
-  
+
   // Get styling based on result indicator
   function getItemStyling(): string {
     if (!props.resultIndicator) {
       return "bg-gray-100 text-gray-800 border-gray-600";
     }
-    
+
     // When result indicator is active
     if (!props.currentBasket) {
       // Items in the box (unsorted) - show gray styling
@@ -135,8 +138,8 @@ function DraggableItem(props: {
       style={style}
       {...listeners}
       {...attributes}
-      className={`h-fit inline-flex items-center justify-center font-semibold 
-      rounded-xl border shadow-sm cursor-grab select-none 
+      className={`h-fit inline-flex items-center justify-center font-semibold
+      rounded-xl border shadow-sm cursor-grab select-none
       touch-none hover:scale-105 p-2 ${getItemStyling()}`}
     >
       {props.type === "image" ? (
@@ -154,7 +157,7 @@ function DroppableZone(props: { id: string; children: any }) {
   return (
     <div
       ref={setNodeRef}
-      className="min-h-[80px] bg-white rounded-lg p-2 border border-dashed border-gray-300 
+      className="min-h-[80px] bg-white rounded-lg p-2 border border-dashed border-gray-300
       flex flex-wrap gap-2 items-start"
     >
       {props.children}
@@ -162,15 +165,18 @@ function DroppableZone(props: { id: string; children: any }) {
   );
 }
 
-
 function SortItems(props: ViewActivityProps) {
-
-  const { activityData, resetActivity, resultIndicator, setResetActivity, setResultValidation, setResultData } = props;
+  const {
+    activityData,
+    resetActivity,
+    resultIndicator,
+    setResetActivity,
+    setResultValidation,
+    setResultData,
+  } = props;
 
   // Central state for all activity data
-  const [basketData, setBasketData] = useState<ActivityDataType>(
-    { box: [], baskets: [] }
-  );
+  const [basketData, setBasketData] = useState<ActivityDataType>({ box: [], baskets: [] });
 
   // Sync basketData when activityData changes (for async loads)
   useEffect(() => {
@@ -196,7 +202,10 @@ function SortItems(props: ViewActivityProps) {
     if (itemsInBox === 0) {
       setResultValidation({ status: true, message: "All items have been sorted!" });
     } else {
-      setResultValidation({ status: false, message: `Please sort all ${itemsInBox} remaining item(s).` });
+      setResultValidation({
+        status: false,
+        message: `Please sort all ${itemsInBox} remaining item(s).`,
+      });
     }
   }, [basketData, setResultValidation]);
 
@@ -205,9 +214,9 @@ function SortItems(props: ViewActivityProps) {
     // Calculate score based on correctly sorted items
     let correctItems = 0;
     let incorrectItems = 0;
-    
-    basketData.baskets.forEach(basket => {
-      basket.items.forEach(item => {
+
+    basketData.baskets.forEach((basket) => {
+      basket.items.forEach((item) => {
         // Item is correct if its intended basket matches the current basket
         if (item.basket === basket.basket) {
           correctItems++;
@@ -216,33 +225,39 @@ function SortItems(props: ViewActivityProps) {
         }
       });
     });
-    
+
     const notSortedItems = basketData.box.length;
     const totalItems = correctItems + incorrectItems + notSortedItems;
-    
+
     const score = totalItems > 0 ? Math.round((correctItems / totalItems) * 100) : 0;
-    
+
     const summery = `Correctly sorted ${correctItems} \nIncorrectly sorted ${incorrectItems}`;
-    
-    setResultData({ 
-      score: { 
-        baseScore: score, 
-        maxScore: 100, 
-        summery: summery 
-      }, 
-      data: basketData 
+
+    setResultData({
+      score: {
+        baseScore: score,
+        maxScore: 100,
+        summery: summery,
+      },
+      data: basketData,
     });
   }, [basketData, setResultData]);
 
   // Drag-and-drop logic
-  function findItemLocation(itemId: string): { type: 'box' | 'basket', basketIdx?: number, itemIdx: number } | null {
+  function findItemLocation(
+    itemId: string,
+  ): { type: "box" | "basket"; basketIdx?: number; itemIdx: number } | null {
     // Search box
-    const boxIdx = basketData.box.findIndex(item => (item.basket + '-' + (item.label || item.value)) === itemId);
-    if (boxIdx !== -1) return { type: 'box', itemIdx: boxIdx };
+    const boxIdx = basketData.box.findIndex(
+      (item) => item.basket + "-" + (item.label || item.value) === itemId,
+    );
+    if (boxIdx !== -1) return { type: "box", itemIdx: boxIdx };
     // Search baskets
     for (let b = 0; b < basketData.baskets.length; ++b) {
-      const idx = basketData.baskets[b].items.findIndex(item => (item.basket + '-' + (item.label || item.value)) === itemId);
-      if (idx !== -1) return { type: 'basket', basketIdx: b, itemIdx: idx };
+      const idx = basketData.baskets[b].items.findIndex(
+        (item) => item.basket + "-" + (item.label || item.value) === itemId,
+      );
+      if (idx !== -1) return { type: "basket", basketIdx: b, itemIdx: idx };
     }
     return null;
   }
@@ -256,28 +271,30 @@ function SortItems(props: ViewActivityProps) {
     if (!fromLoc) return;
 
     // If dropped in same place, do nothing
-    if ((fromLoc.type === 'box' && toId === 'box') ||
-        (fromLoc.type === 'basket' && basketData.baskets[fromLoc.basketIdx!].basket === toId)) {
+    if (
+      (fromLoc.type === "box" && toId === "box") ||
+      (fromLoc.type === "basket" && basketData.baskets[fromLoc.basketIdx!].basket === toId)
+    ) {
       return;
     }
 
-    setBasketData(prev => {
+    setBasketData((prev) => {
       let newBox = prev.box.slice();
-      let newBaskets = prev.baskets.map(b => ({ ...b, items: b.items.slice() }));
+      let newBaskets = prev.baskets.map((b) => ({ ...b, items: b.items.slice() }));
       let movedItem: BasketItemType | null = null;
       // Remove from old location
-      if (fromLoc.type === 'box') {
+      if (fromLoc.type === "box") {
         movedItem = newBox.splice(fromLoc.itemIdx, 1)[0];
       } else {
         movedItem = newBaskets[fromLoc.basketIdx!].items.splice(fromLoc.itemIdx, 1)[0];
       }
       if (!movedItem) return prev;
       // Add to new location
-      if (toId === 'box') {
+      if (toId === "box") {
         newBox.push(movedItem);
       } else {
         // Find basket index
-        const basketIdx = newBaskets.findIndex(b => b.basket === toId);
+        const basketIdx = newBaskets.findIndex((b) => b.basket === toId);
         if (basketIdx !== -1) {
           newBaskets[basketIdx].items.push(movedItem);
         }
@@ -295,8 +312,8 @@ function SortItems(props: ViewActivityProps) {
             {basketData.box &&
               basketData.box.map((item, idx) => (
                 <DraggableItem
-                  key={item.basket + '-' + (item.label || item.value)}
-                  id={item.basket + '-' + (item.label || item.value)}
+                  key={item.basket + "-" + (item.label || item.value)}
+                  id={item.basket + "-" + (item.label || item.value)}
                   type={item.type}
                   value={item.value}
                   intendedBasket={item.basket}
@@ -318,8 +335,8 @@ function SortItems(props: ViewActivityProps) {
               {basket.items &&
                 basket.items.map((item, idx) => (
                   <DraggableItem
-                    key={item.basket + '-' + (item.label || item.value)}
-                    id={item.basket + '-' + (item.label || item.value)}
+                    key={item.basket + "-" + (item.label || item.value)}
+                    id={item.basket + "-" + (item.label || item.value)}
                     type={item.type}
                     value={item.value}
                     intendedBasket={item.basket}

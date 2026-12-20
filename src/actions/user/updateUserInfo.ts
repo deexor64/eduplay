@@ -3,91 +3,62 @@
 import { prisma } from "@/lib/prisma";
 import { TeacherRole, UserType } from "@prisma/client";
 import userPermissionCheck from "@/lib/utils/userPermissionCheck";
-import { getAdminAuth } from "@/lib/firebaseAdmin";
+import { supabaseServer } from "@/lib/supabaseServer";
+import { z } from "zod";
+
+const changes = z
+  .object({
+    email: z.string().trim().email().toLowerCase().optional(),
+    indexNumber: z.string().trim().min(1).max(80).optional(),
+    role: z.nativeEnum(TeacherRole).optional(),
+    grade: z.number().int().min(1).max(5).optional(),
+  })
+  .strict();
 
 export async function updateUserInfo(
   userID: string,
-  userType: UserType,
-  updateData: {
-    email?: string;
-    indexNumber?: string;
-    role?: TeacherRole;
-    grade?: 1 | 2 | 3 | 4 | 5;
-  },
-  token: string
+  type: UserType,
+  input: z.infer<typeof changes>,
+  token: string,
 ) {
-  const userPermissions = await userPermissionCheck(token, ["TEACHER"], ["ADMIN"], ["ACTIVE"]);
-  if (!userPermissions.status) throw new Error("Unauthorized");
+  const auth = await userPermissionCheck(token, ["TEACHER"], ["ADMIN"]);
+  if (!auth.status) throw new Error("Unauthorized");
+  z.string().min(1).parse(userID);
+  z.nativeEnum(UserType).parse(type);
+  const { email, indexNumber, grade, role } = changes.parse(input);
+  const user = await prisma.user.findUnique({
+    where: { userID },
+    include: { teacher: true, student: true },
+  });
+  if (
+    !user?.authId ||
+    Boolean(user.teacher) !== (type === "TEACHER") ||
+    Boolean(user.student) !== (type === "STUDENT") ||
+    (user.teacher ? grade !== undefined : role !== undefined)
+  )
+    throw new Error("Invalid profile");
+  if (auth.data.uid === userID && ((role && role !== "ADMIN") || (email && email !== user.email))) {
+    throw new Error("Use profile settings for your own account");
+  }
 
   try {
-    // Find user
-    const user = await prisma.user.findUnique({
-      where: { userID },
-      include: { student: true, teacher: true },
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { userID },
+        data: {
+          email,
+          ...(user.teacher
+            ? { teacher: { update: { indexNumber, role } } }
+            : { student: { update: { indexNumber, grade } } }),
+        },
+      });
+      if (email && email !== user.email) {
+        const { error } = await supabaseServer().auth.admin.updateUserById(user.authId!, { email });
+        if (error) throw error;
+      }
     });
-    if (!user) throw new Error("User not found");
-
-    // Prepare updates
-    const userUpdate: any = {};
-    const studentUpdate: any = {};
-    const teacherUpdate: any = {};
-
-    if (userType === "STUDENT") {
-      if (updateData.email !== undefined) userUpdate.email = updateData.email;
-      if (updateData.grade !== undefined) studentUpdate.grade = updateData.grade;
-      if (updateData.indexNumber !== undefined) studentUpdate.indexNumber = updateData.indexNumber;
-    } else if (userType === "TEACHER") {
-      if (updateData.email !== undefined) userUpdate.email = updateData.email;
-      if (updateData.role !== undefined) teacherUpdate.role = updateData.role;
-      if (updateData.indexNumber !== undefined) teacherUpdate.indexNumber = updateData.indexNumber;
-    }
-
-    // Run DB updates
-    if (Object.keys(userUpdate).length > 0) {
-      await prisma.user.update({
-        where: { userID },
-        data: userUpdate,
-      });
-    }
-
-    if (userType === "STUDENT" && Object.keys(studentUpdate).length > 0) {
-      await prisma.student.update({
-        where: { userID },
-        data: studentUpdate,
-      });
-    }
-
-    if (userType === "TEACHER" && Object.keys(teacherUpdate).length > 0) {
-      await prisma.teacher.update({
-        where: { userID },
-        data: teacherUpdate,
-      });
-    }
-
-    // Firebase user update
-    const fbUpdate: any = {};
-    if (updateData.email) fbUpdate.email = updateData.email;
-    if (Object.keys(fbUpdate).length > 0) {
-      await getAdminAuth().updateUser(userID, fbUpdate);
-    }
-
-    // Custom claims update
-    const fbUser = await getAdminAuth().getUser(userID);
-    const existingClaims = fbUser.customClaims || {};
-    const newClaims = { ...existingClaims };
-    
-    if (userType === "TEACHER") {
-      if (updateData.role !== undefined) newClaims.role = updateData.role;
-    }
-    if (updateData.email !== undefined) {
-      newClaims.email = updateData.email;
-    }
-
-    await getAdminAuth().setCustomUserClaims(userID, newClaims);
-
-    return { status: true, message: "User info updated" };
-    
-  } catch (e: any) {
+  } catch {
     throw new Error("Failed to update user");
   }
+  return { status: true, message: "User info updated" };
 }

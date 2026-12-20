@@ -33,3 +33,18 @@ See [development setup](docs/development.md) before working with a database. The
 For documentation changes, verify relative links, referenced source paths and `git diff --check`. For application changes, run the affected verification scenarios and report what passed, failed or could not be exercised. Do not claim live integration coverage from a build with dummy settings.
 
 Update the README when user-visible behavior changes. Keep deployment details in the appropriate technical document. Update the architecture and verification notes when implementation or commands change. Mark a refactor item complete only with supporting evidence.
+
+## Code Readability
+
+All generated code must prioritize human readability, maintainability, and clarity.
+
+- **Formatting:** Use consistent indentation, spacing, and line breaks. Avoid overly compressed or unnecessarily dense code.
+- **Naming:** Use descriptive names for variables, functions, classes, and types. Avoid ambiguous abbreviations.
+- **Comments:** Add meaningful comments explaining _why_ something is done, particularly for complex logic, non-obvious decisions, and workarounds. Avoid redundant comments that simply repeat the code.
+- **Documentation:** Document public APIs, exported functions, complex types, and non-obvious behavior using concise JSDoc comments where appropriate.
+- **Functions:** Keep functions focused on a single responsibility. Prefer smaller, understandable functions over deeply nested logic.
+- **Types:** Prefer explicit, meaningful TypeScript types. Avoid `any` and unnecessary type assertions.
+- **Structure:** Group related logic together. Use whitespace and logical sections to make code easy to scan.
+- **Simplicity:** Prefer straightforward implementations over clever, overly abstract, or unnecessarily complicated solutions.
+
+Never sacrifice readability merely to reduce line count or minimize the amount of code.

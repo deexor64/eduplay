@@ -1,107 +1,71 @@
-import { getAdminAuth } from '@/lib/firebaseAdmin';
-import { prisma } from '@/lib/prisma';
+import { prisma } from "@/lib/prisma";
+import { supabaseServer } from "@/lib/supabaseServer";
+import type { UserFilters } from "@/validators/users/usersValidator";
 
-const userListHandler: any = {
-  TEACHER: prisma.teacher,
-  STUDENT: prisma.student,
+const accountFields = {
+  select: {
+    userID: true,
+    firstName: true,
+    lastName: true,
+    email: true,
+    authId: true,
+    status: true,
+    createdAt: true,
+  },
 } as const;
 
-export default async function usersService(data: any): 
-Promise<{ status: boolean, data: any }> {
-  
-  let whereUsers: any = {
-    indexNumber: data.indexNumber,
-    grade: data.grade,
-    role: data.role,
+async function listProfiles(filters: UserFilters) {
+  const [firstName, lastName] = filters.fullName?.split(" ") ?? [];
+  const contains = (value?: string) =>
+    value ? { contains: value, mode: "insensitive" as const } : undefined;
+  const common = {
+    indexNumber: filters.indexNumber,
     user: {
-      firstName: (data.fullName ? { contains: data.fullName.split(" ")[0], mode: 'insensitive' } : undefined),
-      lastName: (data.fullName ? { contains: data.fullName.split(" ")[1], mode: 'insensitive' } : undefined),
-      email: data.email ? { contains: data.email, mode: 'insensitive' } : undefined,
-      status: data.status,
-    }
-  };
-
-  if (data.userListType === "TEACHER") {
-    // grade, class: Teacher don't have grade, class
-    delete whereUsers.grade;
-  } else if (data.userListType === "STUDENT") {
-    // role: Student don't have role
-    delete whereUsers.role;
-  }
-  
-  let selectUsers: any = {
-    indexNumber: true,
-    grade: true,
-    role: true,
-    user: {
-      select: {
-        userID: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        displayPicUrl: true,
-        status: true,
-        createdAt: true,
-      },
+      firstName: contains(firstName),
+      lastName: contains(lastName),
+      email: contains(filters.email),
+      status: filters.status,
     },
+  };
+  const page = { skip: (filters.page - 1) * filters.limit, take: filters.limit };
+  if (filters.userListType === "TEACHER") {
+    const where = { ...common, role: filters.role };
+    const select = { indexNumber: true, role: true, user: accountFields };
+    return prisma.$transaction([
+      prisma.teacher.findMany({ ...page, where, select }),
+      prisma.teacher.count({ where }),
+    ]);
   }
-  
-  if (data.userListType === "TEACHER") {
-    // grade, class: Teacher don't have grade, class and role
-    delete selectUsers.grade;
-  } else {
-    // role, subject: Student don't have role and subject
-    delete selectUsers.role;
-  }
+  const where = { ...common, grade: filters.grade };
+  const select = { indexNumber: true, grade: true, user: accountFields };
+  return prisma.$transaction([
+    prisma.student.findMany({ ...page, where, select }),
+    prisma.student.count({ where }),
+  ]);
+}
 
-  const users = {
-    users: await userListHandler[data.userListType].findMany({
-      where: whereUsers,
-      select: selectUsers,
-      skip: (data.page - 1) * data.limit,
-      take: data.limit,
+/** Administrative listings expose verification status without exposing photo keys or Auth IDs. */
+export default async function usersService(filters: UserFilters) {
+  const [profiles, total] = await listProfiles(filters);
+  const admin = supabaseServer().auth.admin;
+  const recent = Date.now() - 14 * 24 * 60 * 60 * 1000;
+  const accounts = await Promise.all(
+    profiles.map(async ({ user, ...profile }) => {
+      const { authId, createdAt, ...details } = user;
+      const identity = authId ? (await admin.getUserById(authId)).data.user : null;
+      return {
+        ...profile,
+        newUser: createdAt.getTime() >= recent,
+        user: {
+          ...details,
+          displayPicUrl: "/images/avatar.png",
+          verified: Boolean(identity?.email_confirmed_at),
+        },
+      };
     }),
-    total: await userListHandler[data.userListType].count({
-      where: whereUsers,
-    })
-  }
-  
-  // Add "new" status atribute to user if user is a new one
-  const d = new Date(); // 14 days
-  const n = new Date();
-  d.setDate(n.getDate() - 14);
-  
-  users.users = users.users.map((u: any) => {
-    const newUser = u.user.createdAt >= d;
-    return { ...u, user: {...u.user, createdAt: undefined}, newUser, createdAt: undefined }
-  });
-  
-  // Add Verified attribute to users
-  let dbUsers = users;
-  
-  const usersVerified = await Promise.all(users.users.map(async (user: any) => {
-    
-    const fbUser = await getAdminAuth().getUserByEmail(user.user.email);
-    
-    return {
-      ...user,
-      user: {
-        ...user.user,
-        verified: fbUser.emailVerified,
-      }
-    };
-    
-  }));
-  
-  // Filter verified users if filter is set
-  if (data.verified && data.verified === "VERIFIED") {
-    dbUsers.users = usersVerified.filter(user => user.user.verified);
-  } else if (data.verified && data.verified === "UNVERIFIED") {
-    dbUsers.users = usersVerified.filter(user => !user.user.verified);
-  } else {
-    dbUsers.users = usersVerified;
-  }
-    
-  return { status: true, data: users };
-  
+  );
+  const users = accounts.filter(
+    ({ user }) => !filters.verified || user.verified === (filters.verified === "VERIFIED"),
+  );
+  return { status: true, data: { users, total } };
 }

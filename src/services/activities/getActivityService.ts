@@ -1,12 +1,17 @@
-import { ResType } from '@/lib/utils/types';
-import { prisma } from '@/lib/prisma';
+import { eligibleActivity } from "./eligibility";
+import type { Actor } from "@/lib/utils/userPermissionCheck";
+import { prisma } from "@/lib/prisma";
 
-export default async function getActivityService(data: any): 
-Promise<{ status: boolean, data: any }> {
-  
+export default async function getActivityService(data: {
+  activityID: string;
+  userPermissions: Actor;
+}) {
   const activity = await prisma.activity.findUnique({
     where: {
       activityID: data.activityID,
+      ...(data.userPermissions.userType === "STUDENT"
+        ? eligibleActivity(data.userPermissions)
+        : {}),
     },
     select: {
       title: true,
@@ -19,9 +24,9 @@ Promise<{ status: boolean, data: any }> {
       isScored: true,
       templateCode: true,
       section: true,
-    }
-  })
-  
+    },
+  });
+
+  if (!activity) return { status: false, data: "Activity unavailable" };
   return { status: true, data: activity };
-  
 }

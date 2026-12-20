@@ -1,42 +1,19 @@
-import { RefObject } from 'react';
-import { useEdgeStore } from '@/lib/edgestore';
+import { accessToken } from "@/lib/supabaseBrowser";
+import type { Category } from "@/services/media/references";
 
-/*
-  const { uploadFiles } = useFileStoreUploader();
-  const urlMap = await uploadFiles(files, onProgress, abortSave);
-*/
-
-// custom fileserver hook
-export default function useFileStoreUploader() {
-  
-  // edge store hook
-  const { edgestore } = useEdgeStore();
-  
-  // using edge store as file server
-  async function fileStoreUplaoder(files: Map<string, File>, abortSave?: RefObject<boolean>,
-    onProgress?: (progress: number) => void): Promise<Map<string, string>> {
-      
-    const fileUrlMap = new Map<string, string>();
-    const abortController = new AbortController();
-    
-    // upload every file in the map
-    // then create a new map containing the actual urls
-    for (const [hash, file] of files.entries()) {
-      const res = await edgestore.publicFiles.upload({
-        file,
-        onProgressChange: (progress) => {
-          if (abortSave && abortSave.current) abortController.abort(); // abort if saving is aborted
-          onProgress && onProgress(progress); // upload progress
-        },
-        signal: abortController.signal,
+/** Map editor placeholders to durable private references. */
+export default function useFileStoreUploader(category: Category = "lesson") {
+  return async function uploadFiles(files: Map<string, File>) {
+    const references = new Map<string, string>();
+    for (const [placeholder, file] of files) {
+      const response = await fetch("/api/media?category=" + category, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + (await accessToken()) },
+        body: file,
       });
-      fileUrlMap.set(hash, res.url); // update url
+      if (!response.ok) throw new Error("Image upload failed");
+      references.set(placeholder, (await response.json()).reference);
     }
-
-    return fileUrlMap;
-    
-  }
-
-  return fileStoreUplaoder;
-  
+    return references;
+  };
 }

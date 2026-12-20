@@ -12,7 +12,13 @@ A teacher can use the same sorting template to teach food groups in Science or e
 | Teacher | Explore samples, create activities, preview saved work, filter the activity library and manage a profile. |
 | Administrator | Use the teacher tools, register users individually or from Excel, manage roles and account status, synchronize templates and control publication. |
 
-The code also defines a **Demonstrator** staff role. Access varies between screens and server operations, so its classroom workflow is still incomplete.
+**Demonstrators** can browse templates and try samples. Authoring, staff previews and pupil work require a different role.
+
+## Accounts and private images
+
+Administrators register people individually or by Excel. Use the headings `firstName`, `lastName`, `email`, `indexNumber` and either `grade` for pupils or `role` for staff. Submit up to 100 rows without passwords. Each person gets an email link to set a password. If an import stops, retry the same rows. Use **Reset Password** on the sign-in page for expired links.
+
+An active account with a linked profile is required. Profile photos are private to their owner. Other screens use a built-in avatar. Upload JPEG, PNG or WebP images up to 5 MiB. Pupils can still review their own saved work after an activity is withdrawn.
 
 ## From a curriculum topic to a classroom activity
 
@@ -59,7 +65,7 @@ The pupil dashboard summarizes completed scored activities, average score, stron
 
 EduPlay organizes individual activities by grade, subject and section. Class enrolment, assigned sequences of lessons, a teacher gradebook and parent accounts are outside the current feature set. The **Games** button links to a separately configured destination.
 
-**Readiness for school use.** The current code needs work on pupil record access, score verification, account handling and progress reporting before use with real pupil data. The [refactor plan](docs/refactor-plan.md) tracks these changes. A Supabase development environment is ready. The application still uses the legacy sign-in and upload integrations until R1. Without their settings, sign-in is unavailable and uploads are disabled.
+**Readiness for school use.** Supabase sign-in and private media are integrated. Scores are still calculated in the browser, and known progress-reporting issues remain. Use synthetic records until the [refactor plan](docs/refactor-plan.md) and migration checks are complete.
 
 ## Inside the project
 
@@ -85,6 +91,6 @@ See the [development guide](docs/development.md) for the isolated test environme
 - [Architecture and current behavior](docs/architecture.md) maps a request from the page to the database.
 - [Refactor plan](docs/refactor-plan.md) lists work in dependency order and defines completion criteria.
 - [Activity contracts](docs/activity-contracts.md) explains how to evolve templates and preserve saved answers.
-- [Supabase migration plan](docs/supabase-migration.md) covers the proposed transition and recovery steps.
+- [Supabase migration plan](docs/supabase-migration.md) covers historical data transfer and recovery steps.
 - [Verification plan](docs/verification.md) contains local checks and classroom regression scenarios.
 - [Contributor and agent guidance](AGENTS.md) explains how to work in the repository.

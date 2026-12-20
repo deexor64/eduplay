@@ -1,18 +1,8 @@
-import { prisma } from '@/lib/prisma';
-import { ResType } from '@/lib/utils/types';
+import { prisma } from "@/lib/prisma";
 
-export default async function createActivityService(data: any): 
-Promise<{ status: boolean, data: any }> {
-
-  const teacher = await prisma.teacher.findUnique({
-    where: {
-      userID: data.userPermissions.uid,
-    },
-    select: {
-      teacherID: true,
-    }
-  });
-  
+export default async function createActivityService(
+  data: any,
+): Promise<{ status: boolean; data: any }> {
   const existing = await prisma.activity.create({
     data: {
       title: data.title,
@@ -27,14 +17,13 @@ Promise<{ status: boolean, data: any }> {
         connect: { templateCode: data.templateCode },
       },
       teacher: {
-        connect: { teacherID: teacher?.teacherID},
-      },      
+        connect: { teacherID: data.userPermissions.teacherID },
+      },
     },
     select: {
       activityID: true,
-    }
-  })
-  
+    },
+  });
+
   return { status: true, data: existing.activityID };
-  
 }

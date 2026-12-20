@@ -1,6 +1,6 @@
 # Verification plan
 
-Use this checklist with the [refactor plan](refactor-plan.md). R0 covers V0. The remaining rows define future acceptance checks.
+Use this checklist with the [refactor plan](refactor-plan.md). V0–V4 have local evidence below. V5–V11 track the remaining work.
 
 ## Current checks
 
@@ -17,19 +17,32 @@ npm run build
 
 [Classroom tests](../tests/classroom.test.ts) exercise the sample and saved-review services with synthetic responses for all three formats, a missing review and the empty dashboard. Node runs two TODO tests, V8 and the ordering portion of V9, and reports their known assertion failures separately. [Setup tests](../tests/dev-target.test.ts) check direct and pooled development targets and reject invalid configurations.
 
+### R1 evidence · 20 December 2026
+
+- **V0** A clean copy without service settings passed the install, validation, lint, type check, tests and build above. Node 24.12.0 and npm 11.6.2 reported 16 passing tests, two R3 TODOs and zero failures. Next.js generated 28 static pages. Prettier passed on the changed TypeScript and configuration files. [Access tests](../tests/access.test.ts) cover policy boundaries, registration, review queries and image validation.
+- **Fresh setup** A disposable local Supabase stack applied [0_init](../prisma/migrations/0_init/migration.sql). Seed and setup reruns each verified six profiles, three templates and two private buckets. Prisma reported no model drift. A separate schema replayed the six R0 migrations, applied the additive schema change and resolved the baseline. Deploy and status reported no pending migrations.
+- **V1** [Local integration](../tests/local-supabase.ts) synced twice as the seeded administrator. Chromium opened the three samples and three previews and exercised Check. No progress POST or new row occurred. Missing-only template sync remains unchanged.
+- **V2** Administrator, teacher and demonstrator access, authoring, publication controls, current role changes, suspension, deletion, logout with token reuse and missing or conflicting profiles were exercised. User-editable metadata did not grant staff access.
+- **V3** Two Grade 2 pupils exercised Grades 1, 2 and 4. List, detail and submission restrictions, withdrawal before submit, practice denial, owner-only summary, review, profile and notifications passed. Chromium also saved a Name Items attempt and reopened the answers and private lesson image after withdrawal.
+- **V4** Chromium registered an individual and imported duplicate and valid Excel batches. A Mailpit recovery link set the password and opened the pupil portal. Opening setup without a valid link while signed in was rejected. A simulated Prisma failure after Auth creation recovered on retry with one linked account. Private photo access, unauthorized uploads and invalid images were checked.
+
+The browser checks were manual automation outside the repository. Use [the local integration setup](development.md#optional-local-integration-suite) to run the service and HTTP checks. These results exclude hosted email delivery, Google OAuth, migration of historical files and a production runtime database role. R2 still needs to verify scores and enforce single submissions.
+
 ### R0 evidence
 
 - A clean copy without an environment file passed the checks above using Node 24.12.0 and npm 11.6.2. The test summary reported 10 passes, 2 TODOs and zero other failures. Next.js 16.5.3 and React 19.3.1 produced 25 static pages.
 - The clean production server returned 200 for the homepage and displayed the sign-in unavailable state on sign-in, teacher templates and pupil activities. Anonymous activity requests returned 401, unconfigured uploads returned 503 and the removed guide route returned 404.
-- The original checkout's missing seed entry, interactive lint prompt and dependency on an AI key during build have been resolved. Supabase sign-in, browser uploads and end-to-end lessons remain unverified until R1.
+- The original checkout's missing seed entry, interactive lint prompt and dependency on an AI key during build have been resolved. See R1 above for subsequent coverage.
 
 ### Cloud verification
 
-Prisma reported six applied migrations in `eduplay_dev`, including [row security for the eight application tables](../prisma/migrations/20261220035230_protect_application_tables/migration.sql). Repeating the guarded setup twice produced the same six linked identities, three staff profiles, three pupil profiles, three template samples and two private buckets. Neither `anon` nor `authenticated` has schema usage. No historical data was imported.
+The R0 development project originally had six applied migrations. All six checksums matched revision `d15b024` and Prisma found no pre-upgrade drift. [Reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) preserved these six history records and added the resolved baseline. Prisma reported no model drift and current migration status. The repository contains one migration for fresh projects.
+
+A read-only audit confirmed six matching fixture Auth IDs, three templates, two private buckets and RLS on all eight application tables. Neither browser role has schema usage. There were no custom profile photos, remote sample URLs, activities, saved attempts or browser Storage policies. Cloud Auth accepted the publishable key and required email confirmation. The Google provider was disabled. This inventory covers only the dedicated development project. No classroom data was imported.
 
 Supabase advisors reported the following follow-up items on 20 December 2026.
 
-- The eight tables have no browser policies. This is intentional for R0. R1 must verify access with least-privilege application roles. The owner connection used for migrations and seeding can bypass row security.
+- The eight tables have no browser policies. This is intentional for server-only access. Verify a separate least-privilege runtime role before deployment. The owner connection used for migrations and seeding can bypass row security.
 - Review execution privileges on the existing `public.rls_auto_enable` function for anonymous and authenticated roles, and review leaked-password protection in Auth before allowing real users. R0 left these project settings unchanged.
 - Seven foreign keys lack covering indexes. Review query plans and index needs alongside the R2 progress constraint and R3 reporting work.
 

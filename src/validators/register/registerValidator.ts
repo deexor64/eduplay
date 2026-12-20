@@ -1,61 +1,59 @@
 import { z } from "zod";
 import { TeacherRole, UserType } from "@prisma/client";
-import userPermissionCheck from "@/lib/utils/userPermissionCheck";
+import userPermissionCheck, { bearerToken } from "@/lib/utils/userPermissionCheck";
 
-export default async function registerValidator(headers: Headers, formData: any, searchParams: URLSearchParams): 
-Promise<{ status: boolean; data: any; }> {
-  
-  // Verify session
-  const token = headers.get("authorization")?.split("Bearer ")[1];
-  const userPermissions = await userPermissionCheck(token, ["TEACHER"], ["ADMIN"], ["ACTIVE"]);
-  if (!userPermissions.status) return userPermissions;
-  
-  // Validate
-  const zSearchParams = z.object({
-    userRegisterType: z.nativeEnum(UserType),
+const text = z.string().trim().min(1).max(80);
+const common = z.object({
+  firstName: text,
+  lastName: text,
+  email: z.string().trim().email().max(254).toLowerCase(),
+  indexNumber: text,
+});
+const teacher = common
+  .extend({ role: text.toUpperCase().pipe(z.nativeEnum(TeacherRole)) })
+  .strict();
+const pupil = common
+  .extend({
+    grade: z
+      .string()
+      .regex(/^[1-5]$/)
+      .transform(Number),
   })
   .strict();
-  
-  const parsed_s = zSearchParams.safeParse(Object.fromEntries(searchParams.entries()));
-  if (!parsed_s.success) return { status: false, data: parsed_s.error.message }
+export type Registration = z.infer<typeof teacher> | z.infer<typeof pupil>;
 
-  const SignupRecordSchema = z.object({
-    firstName: z.string().min(1, "First name is required"),
-    lastName: z.string().min(1, "Last name is required"),
-    email: z.string().email("Invalid email"),
-    password: z.string().min(8, "Password must be at least 8 characters").max(255, "Password must be at most 255 characters"),
-    indexNumber: z.string().min(1, "Index number is required"),
-    role: z.string().transform((val) => val.toUpperCase()).pipe(z.nativeEnum(TeacherRole)).optional(),
-    grade: z.string().transform((val) => parseInt(val)).pipe(z.number().min(1).max(5)).optional(),
-  })
-  .strict()
-  .superRefine((data, ctx) => {
-    
-    const userRegisterType = searchParams.get("userRegisterType");
-    
-    if (userRegisterType === UserType.TEACHER && !data.role) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Role is required for teachers",
-        path: ["role"],
-      });
-      return;
-    } else if (userRegisterType === UserType.STUDENT && !data.grade) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Grade is required for students",
-        path: ["grade"],
-      });
-      return; 
+export function parseBatch(type: UserType, input: unknown) {
+  const result = z
+    .array(type === "TEACHER" ? teacher : pupil)
+    .min(1)
+    .max(100)
+    .safeParse(input);
+  if (!result.success)
+    return {
+      status: false,
+      data: "Check columns and values. Submit 1–100 rows without passwords.",
+    } as const;
+  const emails = new Set<string>();
+  const indices = new Set<string>();
+  for (const [i, row] of result.data.entries()) {
+    const index = row.indexNumber.toLowerCase();
+    if (emails.has(row.email) || indices.has(index)) {
+      return { status: false, data: `Duplicate email or index at record ${i + 1}.` } as const;
     }
-    
-  });
-  
-  const zFormData = z.array(SignupRecordSchema);
-  
-  const parsed_f = zFormData.safeParse(formData);
-  if (!parsed_f.success) return { status: false, data: parsed_f.error.errors[0].message };
+    emails.add(row.email);
+    indices.add(index);
+  }
+  return { status: true, data: result.data } as const;
+}
 
-  return { status: true, data: {...parsed_s.data, users: parsed_f.data} };
-
+export default async function registerValidator(
+  headers: Headers,
+  input: unknown,
+  search: URLSearchParams,
+) {
+  const auth = await userPermissionCheck(bearerToken(headers), ["TEACHER"], ["ADMIN"]);
+  if (!auth.status) return auth;
+  const type = z.nativeEnum(UserType).safeParse(search.get("userRegisterType"));
+  if (!type.success) return { status: false, data: "Invalid account type" } as const;
+  return parseBatch(type.data, input);
 }

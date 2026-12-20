@@ -1,14 +1,14 @@
 # Supabase migration plan
 
-**Decision** — EduPlay will use Supabase for authentication, PostgreSQL and file storage. R0 provisioned the development environment. Application integration and any transfer of historical records are pending. Keep Next.js and initially retain Prisma for the application schema.
+**Decision** — EduPlay uses Supabase for authentication, PostgreSQL and file storage. R1 integrated the application. Historical data transfer and live cutover remain pending. Keep Next.js and initially retain Prisma for the application schema.
 
-**Development path** — Use the [R0 development setup](development.md) for an isolated cloud project with synthetic data. Connect the application to Supabase Auth and Storage in R1. No accounts with the retiring providers are required for this setup.
+**Development path** — Use the [R0 development setup](development.md) for an isolated cloud project with synthetic data. See [verification](verification.md) for the R1 rehearsal. No accounts with the retiring providers are required for this setup.
 
 **Existing data** — Use the stages below to prepare R4. If there are no historical records to transfer, skip import and reconciliation against previous providers. Verify the complete workflow on a clean Supabase installation. If old data exists, preserve it until the import and recovery checks pass.
 
 ## Scope and ownership
 
-| Component | Existing dependency | Proposed transition |
+| Component | Previous installation | R4 transition |
 | --- | --- | --- |
 | Application data | Neon PostgreSQL via [Prisma](../prisma/schema.prisma) | Move to Supabase PostgreSQL. Keep Prisma as the owner of application schema migrations and preserve existing identifiers. |
 | Authentication | Firebase browser and server clients, custom claims and `AuthProvider` | Replace Firebase with Supabase Auth. Link each verified identity to its application user. |
@@ -25,6 +25,16 @@
 
 See the official [Prisma connection guide](https://supabase.com/docs/guides/database/prisma) and [row-level security guide](https://supabase.com/docs/guides/database/postgres/row-level-security) when selecting connection and access settings.
 
+## R0 development baseline reconciliation
+
+New projects deploy [0_init](../prisma/migrations/0_init/migration.sql). Do not deploy that SQL over an existing schema. The original six migrations remain in Git at revision `d15b024`. For the confirmed development project the following one-time process is complete.
+
+1. Verify all six original checksums and compare the live schema to the R0 Prisma model. Confirm the private schema, six matching fixture identities, RLS and absence of lessons or attempts.
+2. Apply the transactional [R0 fixture bridge](../prisma/upgrade-r0-dev.sql) with Prisma db execute. It adds only the nullable unique Auth UUID and fills it for exact fixture matches. Any mismatch aborts the transaction.
+3. Require an empty Prisma migrate diff against the current model. Run `npx prisma migrate resolve --applied 0_init` and `npx prisma migrate status`. Preserve the six old history rows alongside the new baseline. Never reset a cloud project. If interrupted after step 2, verify the model and mappings before resuming at step 3.
+
+This bridge is specific to R0 synthetic fixtures. A historical installation needs its own inventory and reviewed mapping.
+
 ## Stage A · PostgreSQL
 
 1. Rehearse with a disposable project and synthetic fixtures. Inventory migration history, counts per model, duplicate progress pairs, orphaned links, enum values and JSON variants. Capture representative dashboard results.
@@ -37,14 +47,14 @@ See the official [Prisma connection guide](https://supabase.com/docs/guides/data
 
 ## Stage B · Supabase Auth
 
-Registration currently stores the Firebase UID in `User.userID`. Replacing this value throughout the database would affect linked profiles and read receipts. Keep the application key stable.
+Legacy registration stored the Firebase UID in `User.userID`. Replacing this value throughout the database would affect linked profiles and read receipts. Keep the application key stable.
 
-1. Add a unique mapping from provider and verified subject to an application user. Require exactly one match per identity. Preserve teacher and pupil IDs separately. Reconcile ambiguous and missing records before switching sign-in.
+1. Populate the unique `User.authId` mapping with each verified Supabase subject. Require exactly one match per identity. Preserve teacher and pupil IDs separately. Reconcile ambiguous and missing records before switching sign-in.
 2. Keep staff role, account type, grade and status under server control. Separate application roles from database roles. Never infer administrator rights from editable profile metadata or match existing accounts solely by a supplied email.
 3. Rehearse first-administrator access, password setup or reset, Google sign-in, email verification, suspension, logout and session renewal. Select a supported account transfer or invitation flow. Do not export plaintext passwords.
 4. Switch the sign-in adapter only after account linkage is verified. Track identities created during transition so rollback can preserve new accounts. Remove obsolete claims handling after the recovery window.
 
-Replace Firebase-specific hooks, token verification, profile updates and administrative operations. Verify that a new user can complete the entire sign-in and recovery flow through Supabase Auth.
+The application now uses Supabase for sign-in, token verification and administration. Verify that a new user can complete the entire sign-in and recovery flow through Supabase Auth.
 
 **Acceptance** — Each test identity reaches one correct profile and retains its permissions, saved work and notification history. An unlinked identity has no application access.
 

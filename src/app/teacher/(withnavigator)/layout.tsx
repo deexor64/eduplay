@@ -1,19 +1,14 @@
 import NavigatorLayout from "@/components/navigator/NavigatorLayout";
 import { AuthProvider } from "@/contexts/AuthProvider";
-import { EdgeStoreProvider } from "@/lib/edgestore";
 import { Toaster } from "react-hot-toast";
 
 export default function TeacherLayout(props: any) {
   return (
-    <AuthProvider userType={["TEACHER"]} role={["ADMIN", "TEACHER"]} status={["ACTIVE", "SUSPENDED"]}>
-      <Toaster position="top-right" reverseOrder={false}/> {/* Notification provider */}
-      <EdgeStoreProvider>
+    <AuthProvider userType={["TEACHER"]}>
+      <Toaster position="top-right" reverseOrder={false} /> {/* Notification provider */}
       <NavigatorLayout>
-        <div className="teacher-route">
-          {props.children}
-        </div>
+        <div className="teacher-route">{props.children}</div>
       </NavigatorLayout>
-      </EdgeStoreProvider>
     </AuthProvider>
   );
 }

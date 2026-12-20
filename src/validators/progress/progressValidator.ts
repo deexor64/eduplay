@@ -1,23 +1,14 @@
-import { z } from "zod";
-import userPermissionCheck from "@/lib/utils/userPermissionCheck";
+import userPermissionCheck, { bearerToken } from "@/lib/utils/userPermissionCheck";
 
-export default async function progressValidator(headers: Headers, searchParams: URLSearchParams):
-Promise<{ status: boolean; data: any; }> {
-  
-  // Verify session
-  const token = headers.get("authorization")?.split("Bearer ")[1];
-  const userPermissions = await userPermissionCheck(token, ["STUDENT"], [], ["ACTIVE", "SUSPENDED"]);
+export default async function progressValidator(
+  headers: Headers,
+  searchParams: URLSearchParams,
+): Promise<{ status: boolean; data: any }> {
+  const token = bearerToken(headers);
+  const userPermissions = await userPermissionCheck(token, ["STUDENT"], []);
   if (!userPermissions.status) return userPermissions;
 
-  // Validate
-  const zSearchParams = z.object({
-    studentID: z.string().uuid().optional(),
-  })
-  .strict();
-
-  const parsed_s = zSearchParams.safeParse(Object.fromEntries(searchParams.entries()));
-  if (!parsed_s.success) return { status: false, data: parsed_s.error.message }
-
-  return { status: true, data: {...parsed_s.data, userPermissions: userPermissions.data} };
-
+  // The authenticated account is the only valid scope.
+  if (searchParams.size) return { status: false, data: "Unexpected query parameters" };
+  return { status: true, data: { userPermissions: userPermissions.data } };
 }

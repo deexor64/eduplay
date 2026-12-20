@@ -1,26 +1,12 @@
-import { prisma } from '@/lib/prisma';
-import { ResType } from '@/lib/utils/types';
-import { UserType } from '@prisma/client';
+import { audience } from "./audience";
+import { prisma } from "@/lib/prisma";
+import type { Actor } from "@/lib/utils/userPermissionCheck";
 
-export default async function notificationsService(data: any):
-Promise<{ status: boolean, data: any }> {
-
-  const student = await prisma.student.findUnique({
-    where: { userID: data.userPermissions.uid },
-    select: { studentID: true },
-  });
-
-  if (!student) return { status: false, data: "Student not found" };
-
-  const where = {
-    OR: [
-      { forStudent: student.studentID },
-      { group: UserType.STUDENT },
-    ],
-  };
+export default async function notificationsService(data: { userPermissions: Actor }) {
+  const where = audience(data.userPermissions);
 
   const notifications = await prisma.notification.findMany({
-    where: where,
+    where,
     select: {
       notificationID: true,
       title: true,
@@ -30,12 +16,12 @@ Promise<{ status: boolean, data: any }> {
       reads: {
         where: { userID: data.userPermissions.uid },
         select: { notificationReadID: true },
-      }
+      },
     },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: "desc" },
   });
 
-  const formattedNotifications = notifications.map(notification => ({
+  const formattedNotifications = notifications.map((notification) => ({
     notificationID: notification.notificationID,
     title: notification.title,
     message: notification.message,
@@ -45,5 +31,4 @@ Promise<{ status: boolean, data: any }> {
   }));
 
   return { status: true, data: { notifications: formattedNotifications } };
-  
-} 
+}

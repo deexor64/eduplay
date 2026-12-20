@@ -1,30 +1,12 @@
-import { prisma } from '@/lib/prisma';
-import { ResType } from '@/lib/utils/types';
+import { prisma } from "@/lib/prisma";
 
-export default async function progressService(data: any): 
-Promise<{ status: boolean, data: any }> {
-
-  // Find student by userID if userType is student
-  // Progress which is relevent to student will be generated
-  const student = (data.userPermissions.userType === "STUDENT" ? await prisma.student.findUnique({
-    where: { userID: data.userPermissions.uid },
-    select: { studentID: true, grade: true }
-  }) : null);
-
-  // Fetch all progress records for this student
-  let progresses: any = {};
-
-  if (data.userPermissions.userType === "STUDENT" && student) {
-    progresses = await prisma.progress.findMany({
-      where: { progressFor: student.studentID },
-      include: { activity: true }
-    });
-  } else {
-    progresses = await prisma.progress.findMany({
-      where: { progressFor: data.studentID },
-      include: { activity: true }
-    });
-  }
+export default async function progressService(data: any): Promise<{ status: boolean; data: any }> {
+  const { studentID } = data.userPermissions;
+  if (!studentID) return { status: false, data: "Missing pupil" };
+  const progresses = await prisma.progress.findMany({
+    where: { progressFor: studentID },
+    include: { activity: true },
+  });
 
   // Aggregate data
   const totalCompleted = progresses.length;
@@ -33,7 +15,7 @@ Promise<{ status: boolean, data: any }> {
   const averageScore = totalCompleted > 0 ? Math.round((totalScore / totalMaxScore) * 100) : 0;
 
   // Subject breakdown
-  const subjectMap: { [subject: string]: { total: number, score: number } } = {};
+  const subjectMap: { [subject: string]: { total: number; score: number } } = {};
   progresses.forEach((p: any) => {
     const subject = p.activity.subject;
     if (!subjectMap[subject]) subjectMap[subject] = { total: 0, score: 0 };
@@ -42,9 +24,13 @@ Promise<{ status: boolean, data: any }> {
   });
   const subjectStats = Object.entries(subjectMap).map(([subject, { total, score }]) => ({
     subject,
-    score: total > 0 ? Math.round(score / total) : 0
+    score: total > 0 ? Math.round(score / total) : 0,
   }));
-  const bestSubject = subjectStats.reduce((best, curr) => curr.score > (best?.score || 0) ? curr : best, null as any)?.subject || "-";
+  const bestSubject =
+    subjectStats.reduce(
+      (best, curr) => (curr.score > (best?.score || 0) ? curr : best),
+      null as any,
+    )?.subject || "-";
 
   // Recent activities (last 5)
   const recent = progresses
@@ -53,11 +39,17 @@ Promise<{ status: boolean, data: any }> {
     .map((p: any) => ({
       title: p.activity.title,
       score: p.baseScore,
-      maxScore: p.maxScore
+      maxScore: p.maxScore,
     }));
 
   // Achievements
-  type Achievements = "Student" | "First Activity" | "Consistent Learner" | "Math Whiz" | "Science Whiz" | "English Whiz";
+  type Achievements =
+    | "Student"
+    | "First Activity"
+    | "Consistent Learner"
+    | "Math Whiz"
+    | "Science Whiz"
+    | "English Whiz";
   const achievements: Array<Achievements> = [];
   // Just being a student in the site
   achievements.push("Student");
@@ -66,12 +58,17 @@ Promise<{ status: boolean, data: any }> {
   // Recent activity within 2 weeks
   const twoWeeksAgo = new Date();
   twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
-  const hasRecent = progresses.some((p: any) => p.createdAt && new Date(p.createdAt) >= twoWeeksAgo);
+  const hasRecent = progresses.some(
+    (p: any) => p.createdAt && new Date(p.createdAt) >= twoWeeksAgo,
+  );
   if (hasRecent) achievements.push("Consistent Learner");
   // Get marks greater than 90 for any subject
-  if (subjectStats.some(s => s.subject === "MATHEMATICS" && s.score >= 90)) achievements.push("Math Whiz");
-  if (subjectStats.some(s => s.subject === "SCIENCE" && s.score >= 90)) achievements.push("Science Whiz");
-  if (subjectStats.some(s => s.subject === "ENGLISH" && s.score >= 90)) achievements.push("English Whiz");
+  if (subjectStats.some((s) => s.subject === "MATHEMATICS" && s.score >= 90))
+    achievements.push("Math Whiz");
+  if (subjectStats.some((s) => s.subject === "SCIENCE" && s.score >= 90))
+    achievements.push("Science Whiz");
+  if (subjectStats.some((s) => s.subject === "ENGLISH" && s.score >= 90))
+    achievements.push("English Whiz");
 
   return {
     status: true,
@@ -81,7 +78,7 @@ Promise<{ status: boolean, data: any }> {
       bestSubject,
       subjectStats,
       recent,
-      achievements
-    }
+      achievements,
+    },
   };
 }

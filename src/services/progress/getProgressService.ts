@@ -1,12 +1,13 @@
-import { ResType } from '@/lib/utils/types';
-import { prisma } from '@/lib/prisma';
+import { prisma } from "@/lib/prisma";
 
-export default async function getProgressService(data: any): 
-Promise<{ status: boolean, data: any }> {
-  
+export default async function getProgressService(
+  data: any,
+): Promise<{ status: boolean; data: any }> {
+  if (!data.userPermissions?.studentID) return { status: false, data: "Progress not found" };
   const progress = await prisma.progress.findUnique({
     where: {
       progressID: data.progressID,
+      progressFor: data.userPermissions.studentID,
     },
     select: {
       baseScore: true,
@@ -24,14 +25,15 @@ Promise<{ status: boolean, data: any }> {
           isScored: true,
           status: true,
           templateCode: true,
-        }
-      }
-    }
-  })
+        },
+      },
+    },
+  });
 
   if (!progress) return { status: false, data: "Progress not found" };
-  
-  return { status: true, 
+
+  return {
+    status: true,
     data: {
       score: {
         baseScore: progress.baseScore,
@@ -41,9 +43,8 @@ Promise<{ status: boolean, data: any }> {
       data: progress.data,
       activity: {
         ...progress.activity,
-        activityData: progress?.data
+        activityData: progress?.data,
       },
-    } 
+    },
   };
-  
 }

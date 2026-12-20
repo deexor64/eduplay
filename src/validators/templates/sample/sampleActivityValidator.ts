@@ -1,27 +1,30 @@
 import { z } from "zod";
-import userPermissionCheck from "@/lib/utils/userPermissionCheck";
+import userPermissionCheck, { bearerToken } from "@/lib/utils/userPermissionCheck";
 
-export default async function sampleActivityValidator(headers: Headers, searchParams: URLSearchParams): 
-Promise<{ status: boolean; data: any }> {
-  
-  // Verify session
-  const token = headers.get("authorization")?.split("Bearer ")[1];
-  const userPermissions = await userPermissionCheck(token, ["TEACHER"], ["TEACHER", "ADMIN"], ["ACTIVE"]);
+export default async function sampleActivityValidator(
+  headers: Headers,
+  searchParams: URLSearchParams,
+): Promise<{ status: boolean; data: any }> {
+  const token = bearerToken(headers);
+  const userPermissions = await userPermissionCheck(
+    token,
+    ["TEACHER"],
+    ["TEACHER", "ADMIN", "DEMONSTRATOR"],
+  );
   if (!userPermissions.status) return userPermissions;
 
-  // Validate
-  const zSearchParams = z.object({
-    templateCode: z.string(),
-  })
-  .strict();
-  
-  // parse 
-  const parsed_s = zSearchParams.safeParse(Object.fromEntries(searchParams.entries()));
-  
-  if (!parsed_s.success) {
-    return { status: false, data: parsed_s.error.message }
+  const zSearchParams = z
+    .object({
+      templateCode: z.string(),
+    })
+    .strict();
+
+  // parse
+  const parsedQuery = zSearchParams.safeParse(Object.fromEntries(searchParams.entries()));
+
+  if (!parsedQuery.success) {
+    return { status: false, data: parsedQuery.error.message };
   }
 
-  return { status: true, data: parsed_s.data}
-  
+  return { status: true, data: parsedQuery.data };
 }

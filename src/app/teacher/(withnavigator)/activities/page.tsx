@@ -6,35 +6,34 @@ import InputFilter from "@/components/shared/filter/InputFilter";
 import OptionFilter from "@/components/shared/filter/OptionFilter";
 import Paginator from "@/components/shared/pagination/Paginator";
 import ViewActivityItem from "@/components/activity/ViewActivityItem";
-import React, { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import cleanParams from "@/lib/utils/cleanParams";
-import NavigatorLayout from "@/components/navigator/NavigatorLayout";
 import toast from "react-hot-toast";
-import { ActivityDifficulty, ActivityStatus, Subject, TeacherRole, UserStatus } from "@prisma/client";
+import { ActivityDifficulty, ActivityStatus, Subject, UserStatus } from "@prisma/client";
 import { updateActivityStatus } from "@/actions/activity/updateActivityStatus";
+import { accessToken } from "@/lib/supabaseBrowser";
 import { AuthContext } from "@/contexts/AuthProvider";
 import { ListLoading } from "@/components/shared/loading/ListLoading";
 import Unauthorized from "@/components/shared/loading/Unauthorized";
 
 export default function Activities() {
-  
-  const { userID, email, userType, role, status, user } = useContext(AuthContext);
+  const { role, status } = useContext(AuthContext);
   if (status != UserStatus.ACTIVE) {
     return <Unauthorized />;
   }
 
   const [dbData, setDbData] = useState<{
     activities: Array<{
-      activityID: string,  
-      title: string,
-      status: ActivityStatus,
-      subject: Subject,
-      grade?: 1 | 2 | 3 | 4 | 5,
-      isScored: boolean,
-      difficulty?: ActivityDifficulty,
-      section: string,
-      newActivity: boolean,
-    }>,
+      activityID: string;
+      title: string;
+      status: ActivityStatus;
+      subject: Subject;
+      grade?: 1 | 2 | 3 | 4 | 5;
+      isScored: boolean;
+      difficulty?: ActivityDifficulty;
+      section: string;
+      newActivity: boolean;
+    }>;
     total: number;
   } | null>(null);
 
@@ -46,12 +45,12 @@ export default function Activities() {
     difficulty: undefined,
     subject: undefined,
   });
-  
+
   const [pagination, setPagination] = useState({
-    page: 1, 
-    limit: 10
+    page: 1,
+    limit: 10,
   });
-  
+
   const [triggerFilter, setTriggerFilter] = useState(false);
 
   function activitiesQuery(): URLSearchParams {
@@ -64,49 +63,43 @@ export default function Activities() {
   }
 
   async function fetchActivities() {
-
     const params = activitiesQuery();
     const url = `/api/activities?${params}`;
-    const token = await user?.getIdToken();
+    const token = await accessToken();
     const res = await fetch(url, {
       method: "GET",
       headers: {
-        "Authorization": `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
       },
     });
 
     const resData = await res.json();
     if (!resData.status) {
-      console.log(resData.data);
       return;
     }
     setDbData(resData.data);
-
   }
 
-  useEffect(() => { 
+  useEffect(() => {
     setTriggerFilter(false);
     fetchActivities();
   }, [triggerFilter, pagination]);
 
   async function handleUpdateActivityStatus(activityID: string, status: ActivityStatus) {
-    
-    const token = await user?.getIdToken();
+    const token = await accessToken();
 
-    toast.promise(updateActivityStatus(activityID, status, token!), {
+    toast.promise(updateActivityStatus(activityID, status, token), {
       loading: "Updating activity...",
       success: () => {
         fetchActivities();
         return "Activity updated successfully";
       },
       error: "Failed to update activity",
-    })
-
+    });
   }
 
   return (
     <>
-
       {/* Title */}
       <Title title="Manage Activities" />
 
@@ -117,35 +110,39 @@ export default function Activities() {
           values={Object.values(Subject)}
           setFilter={setFilter}
           setTriggerFilter={setTriggerFilter}
-        >Subject</OptionFilter>
+        >
+          Subject
+        </OptionFilter>
         <OptionFilter
           filterKey="grade"
           values={["1", "2", "3", "4", "5"]}
           setFilter={setFilter}
           setTriggerFilter={setTriggerFilter}
-        >Grade</OptionFilter>
-        <InputFilter
-          filterKey="section"
-          setFilter={setFilter}
-          setTriggerFilter={setTriggerFilter}
-        >Section</InputFilter>
-        <InputFilter
-          filterKey="title"
-          setFilter={setFilter}
-          setTriggerFilter={setTriggerFilter}
-        >Title</InputFilter>
+        >
+          Grade
+        </OptionFilter>
+        <InputFilter filterKey="section" setFilter={setFilter} setTriggerFilter={setTriggerFilter}>
+          Section
+        </InputFilter>
+        <InputFilter filterKey="title" setFilter={setFilter} setTriggerFilter={setTriggerFilter}>
+          Title
+        </InputFilter>
         <OptionFilter
           filterKey="difficulty"
           values={Object.values(ActivityDifficulty)}
           setFilter={setFilter}
           setTriggerFilter={setTriggerFilter}
-        >Difficulty</OptionFilter>
+        >
+          Difficulty
+        </OptionFilter>
         <OptionFilter
           filterKey="status"
           values={Object.values(ActivityStatus)}
           setFilter={setFilter}
           setTriggerFilter={setTriggerFilter}
-        >Status</OptionFilter>
+        >
+          Status
+        </OptionFilter>
       </FilterWrapper>
 
       {/* Info */}
@@ -156,16 +153,22 @@ export default function Activities() {
           <div className="text-center text-gray-500 py-8">Nothing to display</div>
         ) : (
           dbData.activities.map((item) => (
-            <ViewActivityItem itemData={item} handleUpdateActivityStatus={handleUpdateActivityStatus}
-              key={item.activityID} />
+            <ViewActivityItem
+              itemData={item}
+              canPublish={role === "ADMIN"}
+              handleUpdateActivityStatus={handleUpdateActivityStatus}
+              key={item.activityID}
+            />
           ))
         )}
       </div>
 
       {/* paginator */}
-      <Paginator totalItems={dbData ? dbData.total : 0} pagination={pagination} setPagination={setPagination}/>
-   
+      <Paginator
+        totalItems={dbData ? dbData.total : 0}
+        pagination={pagination}
+        setPagination={setPagination}
+      />
     </>
   );
-
-} 
+}
