@@ -6,7 +6,7 @@ import PandaHand from '@/components/signin/PandaHand';
 import PandaPaw from '@/components/signin/PandaPaw';
 import React, { useState, useEffect,useContext } from 'react';
 import styles from './signin.module.css';
-import { clientAuth } from "@/lib/firebaseClient";
+import { getClientAuth } from "@/lib/firebaseClient";
 import { GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail } from "firebase/auth";
 import { redirect } from "next/navigation";
 import { AuthContext } from "@/contexts/AuthProvider";
@@ -62,7 +62,7 @@ export default function PandaSignIn() {
     try {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "Select your Account" });
-      await signInWithPopup(clientAuth, provider);
+      await signInWithPopup(getClientAuth(), provider);
     } catch (err: any) {
       setMessage({message: "Ooops! Google login failed", type: "error"});
     }
@@ -86,7 +86,7 @@ export default function PandaSignIn() {
     
     // Try login user
     try {
-      const { user } = await signInWithEmailAndPassword(clientAuth, uEmail, password);
+      const { user } = await signInWithEmailAndPassword(getClientAuth(), uEmail, password);
       if (!user.emailVerified) {
         await sendEmailVerification(user);
         setMessage({message: "We sent you a verification email, Check your inbox", type: "success"});
@@ -112,7 +112,7 @@ export default function PandaSignIn() {
     }
     
     try{
-      await sendPasswordResetEmail(clientAuth, uEmail);
+      await sendPasswordResetEmail(getClientAuth(), uEmail);
       setMessage({message: "Password reset email sent, Please check your inbox", type: "success"});
     } catch (err: any) {
       setMessage({message: "Ooops! Failed to reset your password", type: "error"});

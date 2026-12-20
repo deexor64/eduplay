@@ -26,7 +26,9 @@ This guidance applies to the whole repository. EduPlay is an interactive activit
 
 ## Checks and documentation
 
-Run the relevant checks from the repository root. Current commands include `npm ci`, `npx prisma validate`, `npx tsc --noEmit --incremental false` and `npm run build`. See [verification](docs/verification.md) for prerequisites, the interactive lint prompt and missing test harness. Check `package.json` again as tooling changes.
+Use Node.js 24 and npm 11. Run relevant checks from the root with `npm ci`, `npx prisma validate`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. The [verification plan](docs/verification.md) tracks two executable TODO tests for R3. Remove each TODO when its intended assertions pass.
+
+See [development setup](docs/development.md) before working with a database. The cloud development schema is `eduplay_dev`. Use the guarded setup for synthetic fixtures only. Keep the schema private and maintain row-level security on application tables. Do not run reset commands on cloud projects. Routine lint, test and build checks require no remote writes.
 
 For documentation changes, verify relative links, referenced source paths and `git diff --check`. For application changes, run the affected verification scenarios and report what passed, failed or could not be exercised. Do not claim live integration coverage from a build with dummy settings.
 

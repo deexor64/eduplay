@@ -1,4 +1,4 @@
-import { adminAuth } from "@/lib/firebaseAdmin";
+import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { TeacherRole, UserStatus, UserType } from "@prisma/client";
 
 export default async function userPermissionCheck(firebaseToken: string | undefined, userType: UserType[],
@@ -10,7 +10,7 @@ export default async function userPermissionCheck(firebaseToken: string | undefi
   try {
     
     // Verify Firebase ID token on server
-    const decoded = await adminAuth.verifyIdToken(firebaseToken);
+    const decoded = await getAdminAuth().verifyIdToken(firebaseToken);
 
     // Check userType claim
     if (userType.length > 0 && !userType.includes(decoded.userType)) return { status: false, data: "User is unauthorized" };

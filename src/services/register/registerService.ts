@@ -1,4 +1,4 @@
-import { adminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth } from '@/lib/firebaseAdmin';
 import { prisma } from '@/lib/prisma';
 import { createNotification } from '@/lib/utils/createNotification';
 import { ResType } from '@/lib/utils/types';
@@ -69,13 +69,13 @@ Promise<{ status: boolean, data: any }> {
     for (const record of users) {
       
       // Firebase record
-      const firebaseUser = await adminAuth.createUser({
+      const firebaseUser = await getAdminAuth().createUser({
         email: record.email,
         password: record.password,
         displayName: `${record.firstName} ${record.lastName}`,
       });
   
-      await adminAuth.setCustomUserClaims(firebaseUser.uid, {
+      await getAdminAuth().setCustomUserClaims(firebaseUser.uid, {
         userType: UserType.TEACHER,
         role: record.role as TeacherRole,
         status: UserStatus.ACTIVE,
@@ -109,13 +109,13 @@ Promise<{ status: boolean, data: any }> {
     for (const record of users) {
       
       // Firebase record
-      const firebaseUser = await adminAuth.createUser({
+      const firebaseUser = await getAdminAuth().createUser({
         email: record.email,
         password: record.password,
         displayName: `${record.firstName} ${record.lastName}`,
       });
   
-      await adminAuth.setCustomUserClaims(firebaseUser.uid, {
+      await getAdminAuth().setCustomUserClaims(firebaseUser.uid, {
         userType: UserType.STUDENT,
         status: UserStatus.ACTIVE,
       });

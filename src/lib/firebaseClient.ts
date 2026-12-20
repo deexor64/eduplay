@@ -10,7 +10,6 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-// Initialize Firebase once
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
-
-export const clientAuth = getAuth(app);
+export function getClientAuth() {
+  return getAuth(getApps()[0] ?? initializeApp(firebaseConfig));
+}

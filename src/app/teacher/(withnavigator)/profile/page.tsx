@@ -13,7 +13,6 @@ import { AuthContext } from "@/contexts/AuthProvider";
 import useFileStoreUploader from "@/hooks/useFileStoreUploader";
 import generateHash from "@/lib/utils/generateHash";
 import { EmailAuthProvider, reauthenticateWithCredential, sendEmailVerification, updateEmail, updatePassword, verifyBeforeUpdateEmail } from "firebase/auth";
-import { clientAuth } from "@/lib/firebaseClient";
 import toast from "react-hot-toast";
 import usePrompt from "@/hooks/usePrompt";
 import { PromptDialog } from "@/components/shared/popups/promptDialog";

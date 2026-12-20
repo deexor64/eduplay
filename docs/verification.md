@@ -1,35 +1,41 @@
 # Verification plan
 
-Use this checklist with the [refactor plan](refactor-plan.md). The scenarios below are acceptance criteria for future changes. They are not an existing automated test suite.
+Use this checklist with the [refactor plan](refactor-plan.md). R0 covers V0. The remaining rows define future acceptance checks.
 
-## Current local checks
+## Current checks
 
-The reviewed checkout used Node.js 24.12.0 and npm 11.6.2. This is a known working combination for compilation. The repository does not pin a Node.js version. Run from the repository root with an isolated development configuration.
+Follow [development setup](development.md) for prerequisites and the guarded cloud seed. Run the commands below from the root. For a credential-free Prisma schema check on Linux, use a placeholder connection only for validation.
 
 ```sh
 npm ci
-npx prisma validate
-npx tsc --noEmit --incremental false
+DATABASE_URL=postgresql://localhost:1/fixture npx prisma validate
+npm run lint
+npm run typecheck
+npm test
 npm run build
 ```
 
-- `npm ci` runs Prisma client generation through `postinstall`. Run `npx prisma generate` again after schema changes.
-- Prisma validation reads `DATABASE_URL`. It does not apply migrations. Check [the schema](../prisma/schema.prisma) before preparing a disposable database.
-- The current build loads identity and guide clients while collecting page data. Inspect [the browser config](../src/lib/firebaseClient.ts), [the admin config](../src/lib/firebaseAdmin.ts) and [the guide route](../src/app/api/chatbot/guide/route.ts) for required settings. The guide still expects `OPENAI_API_KEY`. Never add real values to version control.
-- For manual checks, `npm run dev` starts the development server. Sign-in, registration, persistence and file uploads require configured test services. The current project lacks a working initial administrator seed. An existing test administrator can synchronize templates from the Templates page.
-- `npm run lint` currently prompts for setup. There is no test script and the configured `prisma/seed.ts` is missing. R0 addresses these gaps. Record blocked checks explicitly.
+[Classroom tests](../tests/classroom.test.ts) exercise the sample and saved-review services with synthetic responses for all three formats, a missing review and the empty dashboard. Node runs two TODO tests, V8 and the ordering portion of V9, and reports their known assertion failures separately. [Setup tests](../tests/dev-target.test.ts) check direct and pooled development targets and reject invalid configurations.
 
-### Planned setup after R0
+### R0 evidence
 
-Use one isolated Supabase environment for PostgreSQL, Auth and Storage. Remove the old providers' settings from the test environment. Run the documented migrations and seed twice, then inspect the synthetic administrator, linked pupil accounts, templates and private buckets. R1 adds the sign-in, preview and upload checks through the app.
+- A clean copy without an environment file passed the checks above using Node 24.12.0 and npm 11.6.2. The test summary reported 10 passes, 2 TODOs and zero other failures. Next.js 16.5.3 and React 19.3.1 produced 25 static pages.
+- The clean production server returned 200 for the homepage and displayed the sign-in unavailable state on sign-in, teacher templates and pupil activities. Anonymous activity requests returned 401, unconfigured uploads returned 503 and the removed guide route returned 404.
+- The original checkout's missing seed entry, interactive lint prompt and dependency on an AI key during build have been resolved. Supabase sign-in, browser uploads and end-to-end lessons remain unverified until R1.
 
-### Review baseline at `1fbdef0`
+### Cloud verification
 
-Prisma validation and generation, TypeScript and the production build passed in an isolated copy with disposable configuration. Without an AI key, page-data collection failed. Mocked service checks reproduced the two reporting defects in V8 and V9. The review did not exercise live accounts, database migrations or media services.
+Prisma reported six applied migrations in `eduplay_dev`, including [row security for the eight application tables](../prisma/migrations/20261220035230_protect_application_tables/migration.sql). Repeating the guarded setup twice produced the same six linked identities, three staff profiles, three pupil profiles, three template samples and two private buckets. Neither `anon` nor `authenticated` has schema usage. No historical data was imported.
+
+Supabase advisors reported the following follow-up items on 20 December 2026.
+
+- The eight tables have no browser policies. This is intentional for R0. R1 must verify access with least-privilege application roles. The owner connection used for migrations and seeding can bypass row security.
+- Review execution privileges on the existing `public.rls_auto_enable` function for anonymous and authenticated roles, and review leaked-password protection in Auth before allowing real users. R0 left these project settings unchanged.
+- Seven foreign keys lack covering indexes. Review query plans and index needs alongside the R2 progress constraint and R3 reporting work.
 
 ## Synthetic fixture set
 
-Create one administrator, one teacher, one demonstrator, two Grade 2 pupils and one Grade 4 pupil. Include suspended and deleted cases and one identity with no linked profile. Keep all identities fictitious. Use a deterministic activity order and distinct timestamps.
+The seed provides one administrator, one teacher, one demonstrator, two Grade 2 pupils and one Grade 4 pupil. For subsequent phases, add suspended and deleted cases and one identity with no linked profile. Keep all identities fictitious. Use a deterministic activity order and distinct timestamps.
 
 Prepare a practice and a scored example of each template, one unpublished activity, one deleted activity and one Grade 4 activity. Include duplicate words, a picture, a pupil-only notification, a group notification and one legacy review per template. Keep the V8 pagination dataset separate so its counts remain deterministic.
 

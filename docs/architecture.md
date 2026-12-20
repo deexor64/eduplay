@@ -1,6 +1,6 @@
 # EduPlay architecture
 
-This page describes the implementation reviewed at `1fbdef0`. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
+This page describes the application after R0. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
 
 ## Request paths
 
@@ -23,6 +23,12 @@ The route groups `(withnavigator)` and `(nonavigator)` control layout. They do n
 | Submit and review | `/student/activities/[activityID]`, `/student/progress/[progressID]` | `POST /api/progress`, `GET /api/progress/[progressID]` | Progress |
 | Summarize results | `/student/progress` | `GET /api/progress` | Progress joined to Activity |
 | Read messages | `/student/notifications`, teacher profile | `GET /api/notifications`, `GET /api/profile`, `markNotificationAsRead` | Notification and NotificationRead |
+
+## Development environment
+
+The [development setup](development.md) initializes a private Supabase PostgreSQL schema, Auth fixtures and private Storage buckets. Synthetic Auth identities link to application users by UUID. Database access for the seed uses the migration owner. Browser roles have no schema usage, and the application tables have row-level security enabled without browser policies. Access rules for normal users are R1 work.
+
+Next.js 16 builds without credentials. The legacy sign-in and file handlers below still serve configured installations. Without their settings, the portal displays a sign-in unavailable message and the upload API returns 503. Supabase sign-in and file access through EduPlay are pending R1.
 
 ## Identity and permissions
 
@@ -61,7 +67,7 @@ Activity status changes preserve the row. The [scheduled cleanup handler](../src
 | Persistence | [Prisma client](../src/lib/prisma.ts) and [migration history](../prisma/migrations) manage application records. |
 | Identity | [Browser client](../src/lib/firebaseClient.ts) and [server identity client](../src/lib/firebaseAdmin.ts) handle sign-in, claims and account updates. |
 | Media | The [upload hook](../src/hooks/useFileStoreUploader.ts) uses the same EdgeStore bucket for activity images and pupil photos. Stored URLs can also appear inside saved JSON. |
-| Guidance | The [guide UI](../src/components/templates/view/Guide.tsx) uses a local summary. A separate [AI handler](../src/app/api/chatbot/guide/route.ts) still initializes a client at module load. |
+| Guidance | The [guide UI](../src/components/templates/view/Guide.tsx) displays a local summary. R0 removed the unused AI endpoint and dependency. |
 
 ## Target architecture
 
@@ -73,4 +79,4 @@ The [Supabase migration](supabase-migration.md) replaces all three service integ
 | Application records | Supabase PostgreSQL | Prisma initially manages application tables. Server operations enforce access and calculate scores. |
 | Uploaded files | Supabase Storage | Separate private pupil photos from lesson media. Store stable object references in application records. |
 
-R0 sets up an isolated environment for these services. R1 completes the application integrations. R4 handles any existing data and the live switch.
+R0 established an isolated environment for these services. R1 completes the application integrations. R4 handles any existing data and the live switch.

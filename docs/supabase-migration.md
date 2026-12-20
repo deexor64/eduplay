@@ -1,8 +1,8 @@
 # Supabase migration plan
 
-**Decision** — EduPlay will use Supabase for authentication, PostgreSQL and file storage. Implementation is pending. Keep Next.js and initially retain Prisma for the application schema.
+**Decision** — EduPlay will use Supabase for authentication, PostgreSQL and file storage. R0 provisioned the development environment. Application integration and any transfer of historical records are pending. Keep Next.js and initially retain Prisma for the application schema.
 
-**Development path** — Start R0 with an isolated Supabase environment and synthetic data. Connect the application to Supabase Auth and Storage in R1. No accounts with the retiring providers are required for this setup.
+**Development path** — Use the [R0 development setup](development.md) for an isolated cloud project with synthetic data. Connect the application to Supabase Auth and Storage in R1. No accounts with the retiring providers are required for this setup.
 
 **Existing data** — Use the stages below to prepare R4. If there are no historical records to transfer, skip import and reconciliation against previous providers. Verify the complete workflow on a clean Supabase installation. If old data exists, preserve it until the import and recovery checks pass.
 

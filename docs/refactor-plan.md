@@ -1,6 +1,6 @@
 # EduPlay refactor plan
 
-**Status** — Proposed. No implementation phase has been completed by writing this plan.
+**Status** — R0 completed on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R1–R5 are pending.
 
 **Goal** — Preserve the three classroom activities and their saved history while making pupil access, assessment and a Supabase transition independently testable. Keep the current Next.js application and incrementally replace the parts that need work.
 
@@ -17,16 +17,16 @@ Read the [architecture](architecture.md) first. Use the check IDs in the [verifi
 | R4 | R0 for rehearsal, R1–R3 for live transition | Verified Supabase migration with a recovery path |
 | R5 | R4 acceptance for each migrated component | Retired dependencies and a repeatable release process |
 
-Start with **R0.1**. If a deployment is still accessible, prioritize the framework patch and restrict access to affected features while the remaining fixes are prepared. Rehearse data movement on synthetic records alongside the application changes. Keep the production switch separate from the grading change.
+Next up is **R1.1**. If a deployment is still accessible, prioritize the framework patch and restrict access to affected features while the remaining fixes are prepared. Rehearse data movement on synthetic records alongside the application changes. Keep the production switch separate from the grading change.
 
 ## R0 · Set up development on Supabase
 
-- [ ] **R0.1** Add a noninteractive lint configuration, a type-check script, a test runner and synthetic fixtures. Capture the two observed reporting errors as regression cases. Record current passing behavior for template samples and saved reviews.
-- [ ] **R0.2** Upgrade the pinned Next.js 15.3.3 and related React packages to compatible, supported patched versions. Review the [Next.js security advisory](https://nextjs.org/blog/CVE-2025-66478), update the lockfile and verify route generation. Handle unrelated package updates separately.
-- [ ] **R0.3** Remove the unused AI route or make it explicitly opt-in with lazy initialization and access limits. Remove build-time dependencies on the retiring services. Keep isolated tests independent of real accounts.
-- [ ] **R0.4** Document a local or disposable Supabase setup for PostgreSQL, Auth and Storage. Provide an `.env.example` with placeholders. Apply the Prisma migrations to an empty test database, prepare separate private buckets for profile photos and lesson media, and seed synthetic identities, linked profiles and the three templates. Repair the missing seed entry and verify that rerunning it creates no duplicates.
+- [x] **R0.1** Add a noninteractive lint configuration, a type-check script, a test runner and synthetic fixtures. Capture the two observed reporting errors as regression cases. Record current passing behavior for template samples and saved reviews.
+- [x] **R0.2** Upgrade the pinned Next.js 15.3.3 and related React packages to compatible, supported patched versions. Review the [Next.js security advisory](https://nextjs.org/blog/CVE-2025-66478), update the lockfile and verify route generation. Handle unrelated package updates separately.
+- [x] **R0.3** Remove the unused AI route or make it explicitly opt-in with lazy initialization and access limits. Remove build-time dependencies on the retiring services. Keep isolated tests independent of real accounts.
+- [x] **R0.4** Document an isolated Supabase Cloud setup for PostgreSQL, Auth and Storage. Provide an `.env.example` with placeholders. Apply the Prisma migrations to an empty test database, prepare separate private buckets for profile photos and lesson media, and seed synthetic identities, linked profiles and the three templates. Repair the missing seed entry and verify that rerunning it creates no duplicates.
 
-**Exit** — V0 passes without Firebase, Neon, EdgeStore or AI credentials. The synthetic administrator, pupils, templates and test buckets exist in Supabase. R1 connects these fixtures to the application screens.
+**Exit verified** — V0 passes without Firebase, Neon, EdgeStore or AI credentials. The synthetic administrator, pupils, templates and test buckets exist in Supabase. R1 connects these fixtures to the application screens.
 
 ## R1 · Protect accounts and pupil work
 

@@ -31,31 +31,7 @@ export default function Guide(props: GuideProps) {
     }
   }, [props.showGuide]);
 
-  // Guide text
-  const [guideText, setGuideText] = useState("");
-  
-  // Fech guide text
-  // Each time result data chnages, the guide gives a guide or hint
-  async function fetchGuideText() {
-
-    setGuideText(props.resultData.score.summery);
-
-    // const url = `/api/chatbot/guide`;
-    // const res = await fetch(url, {
-    //   method: "POST",
-    //   headers: { 
-    //     "Content-Type": "application/json",
-    //   },
-    //   body: JSON.stringify(props.resultData)
-    // });
-    // const resData = await res.json();
-    // setGuideText(resData.data);
-
-  }
-
-  useEffect(() => {
-    fetchGuideText();
-  }, [props.resultData]);
+  const guideText = props.resultData.score.summery;
 
   if (!visible) return null;
 

@@ -4,7 +4,7 @@ import React, { useContext, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
-import { clientAuth } from "@/lib/firebaseClient";
+import { getClientAuth } from "@/lib/firebaseClient";
 import { AuthContext } from "@/contexts/AuthProvider";
 import { getNavigatorInfo } from "@/actions/navigator/getNavigatorInfo";
 import Assistant from "./Assistant";
@@ -90,7 +90,7 @@ export function RightSidebar() {
       question: true,
       onAnswer: (answer: boolean) => {
         if (answer) {
-          signOut(clientAuth);
+          signOut(getClientAuth());
           return;
         }
         setAssistantMessage({show: false, text: ""});

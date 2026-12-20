@@ -12,7 +12,6 @@ import { AuthContext } from "@/contexts/AuthProvider";
 import useFileStoreUploader from "@/hooks/useFileStoreUploader";
 import generateHash from "@/lib/utils/generateHash";
 import { EmailAuthProvider, reauthenticateWithCredential, sendEmailVerification, signOut, updateEmail, updatePassword } from "firebase/auth";
-import { clientAuth } from "@/lib/firebaseClient";
 import ListLoading from "@/components/student/loading/ListLoading";
 
 export default function Profile() {

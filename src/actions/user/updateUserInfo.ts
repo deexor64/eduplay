@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { TeacherRole, UserType } from "@prisma/client";
 import userPermissionCheck from "@/lib/utils/userPermissionCheck";
-import { adminAuth } from "@/lib/firebaseAdmin";
+import { getAdminAuth } from "@/lib/firebaseAdmin";
 
 export async function updateUserInfo(
   userID: string,
@@ -68,11 +68,11 @@ export async function updateUserInfo(
     const fbUpdate: any = {};
     if (updateData.email) fbUpdate.email = updateData.email;
     if (Object.keys(fbUpdate).length > 0) {
-      await adminAuth.updateUser(userID, fbUpdate);
+      await getAdminAuth().updateUser(userID, fbUpdate);
     }
 
     // Custom claims update
-    const fbUser = await adminAuth.getUser(userID);
+    const fbUser = await getAdminAuth().getUser(userID);
     const existingClaims = fbUser.customClaims || {};
     const newClaims = { ...existingClaims };
     
@@ -83,7 +83,7 @@ export async function updateUserInfo(
       newClaims.email = updateData.email;
     }
 
-    await adminAuth.setCustomUserClaims(userID, newClaims);
+    await getAdminAuth().setCustomUserClaims(userID, newClaims);
 
     return { status: true, message: "User info updated" };
     

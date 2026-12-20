@@ -1,4 +1,4 @@
-import { adminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth } from '@/lib/firebaseAdmin';
 import { prisma } from '@/lib/prisma';
 
 const userListHandler: any = {
@@ -81,7 +81,7 @@ Promise<{ status: boolean, data: any }> {
   
   const usersVerified = await Promise.all(users.users.map(async (user: any) => {
     
-    const fbUser = await adminAuth.getUserByEmail(user.user.email);
+    const fbUser = await getAdminAuth().getUserByEmail(user.user.email);
     
     return {
       ...user,

@@ -1,6 +1,6 @@
 "use server";
 
-import { adminAuth } from "@/lib/firebaseAdmin";
+import { getAdminAuth } from "@/lib/firebaseAdmin";
 import { prisma } from "@/lib/prisma";
 import userPermissionCheck from "@/lib/utils/userPermissionCheck";
 
@@ -33,13 +33,13 @@ export async function updateTeacherInfo(updateData: {
   }
   
   // Firebase update
-  const fbUser = await adminAuth.getUser(userID);
+  const fbUser = await getAdminAuth().getUser(userID);
   const fbUserUpdate: any = {};
   
   if (updateData.firstName !== undefined || updateData.lastName !== undefined)
     fbUserUpdate.displayName = `${updateData.firstName || user.firstName || fbUser.displayName!.split(" ")[0]} ${updateData.lastName || user.lastName || fbUser.displayName!.split(" ")[1]}`;
   
-  await adminAuth.updateUser(userID, fbUserUpdate);
+  await getAdminAuth().updateUser(userID, fbUserUpdate);
 
   // DB update
   const userUpdate: any = {};

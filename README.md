@@ -59,7 +59,7 @@ The pupil dashboard summarizes completed scored activities, average score, stron
 
 EduPlay organizes individual activities by grade, subject and section. Class enrolment, assigned sequences of lessons, a teacher gradebook and parent accounts are outside the current feature set. The **Games** button links to a separately configured destination.
 
-**Readiness for school use.** The current code needs work on pupil record access, score verification, account handling and progress reporting before use with real pupil data. The [refactor plan](docs/refactor-plan.md) tracks these changes. The planned backend uses Supabase Auth, PostgreSQL and Storage. The migration is pending.
+**Readiness for school use.** The current code needs work on pupil record access, score verification, account handling and progress reporting before use with real pupil data. The [refactor plan](docs/refactor-plan.md) tracks these changes. A Supabase development environment is ready. The application still uses the legacy sign-in and upload integrations until R1. Without their settings, sign-in is unavailable and uploads are disabled.
 
 ## Inside the project
 
@@ -73,6 +73,12 @@ The application uses Next.js App Router, React, TypeScript and Tailwind CSS. It 
 | [src/validators](src/validators), [src/services](src/services), [src/actions](src/actions) | Request validation, application logic and server operations |
 | [prisma](prisma) | Data model and migration history |
 | [public/templates](public/templates) | Template artwork and example images |
+
+## Local development
+
+Use Node.js 24 and npm 11. Run `npm ci` followed by `npm run dev` to open the homepage. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` to verify the baseline. Two known reporting bugs have executable TODO tests.
+
+See the [development guide](docs/development.md) for the isolated test environment and seed commands.
 
 ## Developer documentation
 

@@ -1,22 +1,15 @@
 import { initEdgeStore } from '@edgestore/server';
 import { createEdgeStoreNextHandler } from '@edgestore/server/adapters/next/app';
 
-const es = initEdgeStore.create();
+function legacyRouter() {
+  const es = initEdgeStore.create();
+  return es.router({ publicFiles: es.fileBucket() });
+}
 
-/**
- * This is the main router for the EdgeStore buckets.
- */
-const edgeStoreRouter = es.router({
-  publicFiles: es.fileBucket(),
-});
+export type EdgeStoreRouter = ReturnType<typeof legacyRouter>;
 
-const handler = createEdgeStoreNextHandler({
-  router: edgeStoreRouter,
-});
+const handler = process.env.EDGE_STORE_ACCESS_KEY && process.env.EDGE_STORE_SECRET_KEY
+  ? createEdgeStoreNextHandler({ router: legacyRouter() })
+  : async () => Response.json({ error: "Uploads unavailable" }, { status: 503 });
 
 export { handler as GET, handler as POST };
-
-/**
- * This type is used to create the type-safe client for the frontend.
- */
-export type EdgeStoreRouter = typeof edgeStoreRouter;

@@ -4,7 +4,7 @@ import { usePathname, redirect } from "next/navigation";
 import { useEffect, useState, createContext } from "react";
 import { getIdTokenResult, User } from "firebase/auth";
 import { useAuthState } from "react-firebase-hooks/auth";
-import { clientAuth } from "@/lib/firebaseClient";
+import { getClientAuth } from "@/lib/firebaseClient";
 import { TeacherRole, UserStatus, UserType } from "@prisma/client";
 import CatLoading from "@/components/shared/loading/CatLoading";
 
@@ -48,9 +48,21 @@ export const AuthContext = createContext<AuthContextType>({
   user: undefined,
 });
 
-export function AuthProvider({ children, userType, role, status }:
-  { children: React.ReactNode, userType: string[], role: string[], status: string[]}) {
-    
+type AuthProps = { children: React.ReactNode, userType: string[], role: string[], status: string[] };
+
+export function AuthProvider(props: AuthProps) {
+  if (!process.env.NEXT_PUBLIC_FIREBASE_API_KEY) {
+    return (
+      <main className="mx-auto mt-16 max-w-lg rounded-xl bg-white p-6 text-gray-900">
+        <h1 className="text-xl font-bold">Sign-in is unavailable</h1>
+        <p>EduPlay is being upgraded. Please try again later.</p>
+      </main>
+    );
+  }
+  return <LegacyAuthProvider {...props} />;
+}
+
+function LegacyAuthProvider({ children, userType, role, status }: AuthProps) {
   type UserToken = {
     user_id: string | undefined;
     email: string | undefined;
@@ -61,7 +73,7 @@ export function AuthProvider({ children, userType, role, status }:
   
   const pathname = usePathname(); // current url
   
-  const [user, loading] = useAuthState(clientAuth);
+  const [user, loading] = useAuthState(getClientAuth());
   const [claims, setClaims] = useState<UserToken | null>(null);
   const [authorized, setAuthorized] = useState<boolean>(false);
 

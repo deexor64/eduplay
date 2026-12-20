@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { UserStatus } from "@prisma/client";
 import userPermissionCheck from "@/lib/utils/userPermissionCheck";
-import { adminAuth } from "@/lib/firebaseAdmin";
+import { getAdminAuth } from "@/lib/firebaseAdmin";
 
 export async function updateUserStatus(userID: string, status: UserStatus, token: string) {
 
@@ -12,10 +12,10 @@ export async function updateUserStatus(userID: string, status: UserStatus, token
 
   try {
     
-    const user = await adminAuth.getUser(userID);
+    const user = await getAdminAuth().getUser(userID);
     const existingClaims = user.customClaims;
     
-    await adminAuth.setCustomUserClaims(userID, {
+    await getAdminAuth().setCustomUserClaims(userID, {
       ...existingClaims,
       status: status
     });

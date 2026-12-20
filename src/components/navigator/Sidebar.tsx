@@ -6,7 +6,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faUsers, faUser, faUserFriends, faFileAlt, faBox, faSignOut } from "@fortawesome/free-solid-svg-icons";
 import { AuthContext } from "@/contexts/AuthProvider";
 import { signOut } from "firebase/auth";
-import { clientAuth } from "@/lib/firebaseClient";
+import { getClientAuth } from "@/lib/firebaseClient";
 import useConfirm from "@/hooks/useConfirm";
 import { ConfirmDialog } from "../shared/popups/confirmDialog";
 
@@ -81,7 +81,7 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
 
   async function logOut() {
     const ok = await confirm("Do you really want to Logout?");
-    if (ok) await signOut(clientAuth);
+    if (ok) await signOut(getClientAuth());
   }
 
   return (
