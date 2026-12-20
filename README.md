@@ -80,9 +80,13 @@ The application uses Next.js App Router, React, TypeScript and Tailwind CSS. It 
 | [prisma](prisma) | Data model and migration history |
 | [public/templates](public/templates) | Template artwork and example images |
 
+## Running EduPlay at a school
+
+Each school can run one Next.js app on its own host or a compatible platform. All roles, API routes and server actions ship together. Supabase Cloud provides Auth, PostgreSQL and private Storage. See [school deployment](docs/deployment.md) for Docker Compose, native hosting, configuration and upgrades. Use synthetic data for evaluation while the readiness checks above remain open.
+
 ## Local development
 
-Use Node.js 24 and npm 11. Run `npm ci` followed by `npm run dev` to open the homepage. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` to verify the baseline. Two known reporting bugs have executable TODO tests.
+Use Node.js 24 and pnpm 10.34.9. With pnpm installed or enabled through Corepack, run `pnpm install --frozen-lockfile` followed by `pnpm run dev` to open the homepage. Run `pnpm run lint`, `pnpm run typecheck`, `pnpm test` and `pnpm run build` to verify the baseline. Two known reporting bugs have executable TODO tests.
 
 See the [development guide](docs/development.md) for the isolated test environment and seed commands.
 

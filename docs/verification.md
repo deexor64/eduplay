@@ -7,15 +7,59 @@ Use this checklist with the [refactor plan](refactor-plan.md). V0–V4 have loca
 Follow [development setup](development.md) for prerequisites and the guarded cloud seed. Run the commands below from the root. For a credential-free Prisma schema check on Linux, use a placeholder connection only for validation.
 
 ```sh
-npm ci
-DATABASE_URL=postgresql://localhost:1/fixture npx prisma validate
-npm run lint
-npm run typecheck
-npm test
-npm run build
+pnpm install --frozen-lockfile
+DATABASE_URL=postgresql://localhost:1/fixture pnpm exec prisma validate
+pnpm run lint
+pnpm run typecheck
+pnpm test
+pnpm run build
 ```
 
 [Classroom tests](../tests/classroom.test.ts) exercise the sample and saved-review services with synthetic responses for all three formats, a missing review and the empty dashboard. Node runs two TODO tests, V8 and the ordering portion of V9, and reports their known assertion failures separately. [Setup tests](../tests/dev-target.test.ts) check direct and pooled development targets and reject invalid configurations.
+
+### Container smoke checks
+
+Use a clean checkout and shell without service variables. The following Linux example runs only the application. For a configured school see [deployment](deployment.md).
+
+```sh
+export EDUPLAY_PORT=13711
+docker compose --env-file /dev/null config -q
+docker compose --env-file /dev/null up -d --build
+docker compose --env-file /dev/null exec -T app sh -ec '
+  test "$(id -u)" != 0
+  test -w .next/cache
+  test ! -e .env
+  test ! -e test_login.txt
+  test "$(find src/templates -name meta.json | wc -l)" -eq 3
+'
+curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:13711/ -o /dev/null
+curl -fsS http://127.0.0.1:13711/templates/3-NameItems-tmpl/dog.jpg -o /dev/null
+curl -fsS 'http://127.0.0.1:13711/_next/image?url=%2Fimages%2Favatar.png&w=64&q=75' -o /dev/null
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:13711/api/session
+docker compose --env-file /dev/null down
+```
+
+Expect 401 for the anonymous session. Before stopping the app, check that the sign-in page displays the unavailable state. Inspect build history, runtime logs and image contents privately for accidental secrets. Keep raw output out of reports.
+
+For authenticated checks, complete steps 1–3 of the [local integration setup](development.md#optional-local-integration-suite). On Linux use the following in place of the native server in step 4. Host networking lets this test container reach the CLI stack's loopback addresses. Run `pnpm run test:local` in the other local shell, then check **Sync Templates** and sample images through the browser. Stop the server when finished.
+
+```sh
+docker build -t eduplay:local \
+  --build-arg NEXT_PUBLIC_SUPABASE_URL \
+  --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY \
+  --build-arg NEXT_PUBLIC_SITE_URL .
+docker run --rm --network host -e HOSTNAME=127.0.0.1 -e PORT=3711 \
+  -e DATABASE_URL -e SUPABASE_SECRET_KEY eduplay:local
+```
+
+### R1.5 evidence
+
+Verified locally on 20 December 2026 against the R1.5 changes based on `292b0c4`.
+
+- **V0** Clean frozen install with Node 24.12.0 and pnpm 10.34.9, Prisma validation, Biome lint, Next ESLint, type checking, tests and build passed. Biome formatting passed for the four changed JS, TS and JSON configuration files. Tests reported 16 passes, zero failures and two R3 TODOs. Next generated 28 static pages. Native development and production both served the homepage and the unconfigured sign-in state.
+- **Packaging** Docker on Linux x86-64 ran the app as uid 1000 with a writable image cache. Unconfigured Compose served the homepage, sign-in state, template JPEG and optimized avatar. The session endpoint returned 401. The configured image contained all three metadata files and native Prisma and Sharp libraries. Checks of the image, build output, history and app logs found no local test credentials.
+- **V1–V4** Disposable local Supabase setup, seed and setup rerun verified six profiles, three templates and two private buckets. The [service and HTTP suite](../tests/local-supabase.ts) passed against the standalone server and again against Docker, including role changes, pupil scope, withdrawal, saved review, image access and registration retry. Separate Chromium automation against Docker synced twice, opened and checked three samples and three previews without progress writes, registered one account, exercised duplicate and valid Excel batches and completed Mailpit password setup and pupil sign-in.
+- The browser automation was temporary. No cloud writes, school migration, hosted mail, Google OAuth, restricted production role, other CPU architectures or load tests were exercised.
 
 ### R1 evidence · 20 December 2026
 

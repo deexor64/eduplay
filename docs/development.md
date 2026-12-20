@@ -1,23 +1,25 @@
 # Development setup
 
-EduPlay uses Node.js 24, npm 11 and a dedicated Supabase Cloud project. Next.js runs on your computer. No additional Docker containers are needed. Keep synthetic data separate from classroom data.
+EduPlay uses Node.js 24, pnpm 10.34.9 and a dedicated Supabase Cloud project. Next.js runs on your computer. No additional Docker containers are needed. Keep synthetic data separate from classroom data.
 
 ## Check the application locally
 
-From the repository root, run these commands without any service keys.
+Use [Corepack](https://pnpm.io/10.x/installation#using-corepack) with `corepack enable pnpm` or install the version in [package.json](../package.json) directly. Confirm `pnpm --version` reports 10.34.9. When switching from npm, start in a clean checkout or move the old node_modules and .next aside. Keep local settings private. From the repository root, these checks need no service keys.
 
 ```sh
-npm ci
-npm run lint
-npm run typecheck
-npm test
-npm run build
-npm run dev
+pnpm install --frozen-lockfile
+pnpm run lint
+pnpm run typecheck
+pnpm test
+pnpm run build
+pnpm run dev
 ```
 
-The install generates the Prisma client. The production build uses Next.js 16 and Turbopack. Allow network access for npm and the fonts fetched by Next.js. Open [the local homepage](http://localhost:3000). Sign-in is unavailable without Supabase configuration. The legacy upload route has been removed.
+The install generates the Prisma client. pnpm may report a skipped `@tailwindcss/oxide` postinstall script. The lockfile supplies the platform binary and the verified Linux build requires no fallback download. The production build uses Next.js 16 and Turbopack. Allow network access for the registry, Prisma engines and fonts fetched by Next.js. Open [the local homepage](http://localhost:3000). Sign-in is unavailable without Supabase configuration. The legacy upload route has been removed.
 
-Prettier is pinned in the lockfile. Supply the files or directories you want to format, for example `npm run format -- src/services/media` and `npm run format:check -- src/services/media`. The [configuration](../.prettierrc.json) uses two spaces, double quotes, semicolons and a target width of 100 columns. Avoid unrelated reformatting.
+[Biome](../biome.json) formats code and runs general lint checks. Use `pnpm run format src/services/media` or `pnpm run format:check src/services/media`, substituting only the paths you changed. Existing files have mixed formatting. The lint command also runs [Next.js Core Web Vitals rules](../eslint.config.mjs) via ESLint. Update dependencies with pnpm and commit the lockfile. Review dependency install scripts before extending the build allowlist in package.json.
+
+For a production-style launch after building, run `pnpm start`. See [school deployment](deployment.md) for the optional single-app Docker build and release workflow.
 
 The test runner executes the assertions for two known reporting defects as TODOs. Check the summary for failures separately from the TODO count. See [V8 and V9](verification.md). Tests use synthetic data and stubbed database calls.
 
@@ -29,12 +31,12 @@ Use these steps only to bootstrap a dedicated development project. The confirmed
 2. Set `NEXT_PUBLIC_SUPABASE_URL` to the project's HTTPS API URL. Set `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the matching publishable key. Set `NEXT_PUBLIC_SITE_URL` to the application origin. Allow the exact `/auth/signin` and `/auth/setup` URLs under Auth redirect settings. Rebuild after changing public variables. For Google sign-in, enable the Google provider in Supabase and set `NEXT_PUBLIC_GOOGLE_SIGN_IN=true` before building. Keep the recovery email template pointed at the Supabase confirmation URL and configure SMTP and rate limits before batch delivery.
 3. Set `DATABASE_URL` using **Connect** in the dashboard. Choose the [direct connection or session pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) on port 5432. URL-encode special characters in the database password. Set the query parameter `schema=eduplay_dev`. Preserve any other connection options.
 4. Set `SUPABASE_SECRET_KEY` to a server-only [secret key](https://supabase.com/docs/guides/getting-started/api-keys) from **Settings → API Keys**. The server uses this key for Auth and private Storage. Never put it in a public variable. The runtime database connection needs access to the private application tables and read access to the required columns in auth.sessions and auth.users. Separate the runtime and migration permissions before deployment.
-5. Validate the schema and run the guarded setup, substituting the same project reference in both npm commands below. For the first run use `setup:dev`. Use `seed:dev` for a later fixture-only check.
+5. Validate the schema and run the guarded setup, substituting the same project reference in both pnpm commands below. For the first run use `setup:dev`. Use `seed:dev` for a later fixture-only check.
 
 ```sh
-npx prisma validate
-npm run setup:dev -- --project=YOUR_PROJECT_REF
-npm run seed:dev -- --project=YOUR_PROJECT_REF
+pnpm exec prisma validate
+pnpm run setup:dev --project=YOUR_PROJECT_REF
+pnpm run seed:dev --project=YOUR_PROJECT_REF
 ```
 
 Fresh projects use the single [initial migration](../prisma/migrations/0_init/migration.sql). Read [development baseline reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) before using the setup on a pre-R1 schema. The setup validates the project reference against both URLs, checks for unrelated identities and buckets, applies checked-in Prisma migrations with `migrate deploy`, then runs the seed. It requires a private `eduplay_dev` schema and rejects production mode. No database reset is involved. If setup stops, inspect the reported stage and correct the configuration or fixture mismatch. Running it again reuses matching identities without changing passwords or replacing existing templates.
@@ -59,6 +61,6 @@ To add a Grade 2 pupil and a teacher to a synthetic development project, supply 
 Use a disposable Supabase CLI stack with Docker for [the local checks](../tests/local-supabase.ts). It writes synthetic accounts, deliberately inconsistent profiles, lessons, submissions and media. Do not use the cloud project for this suite.
 
 1. Initialize a separate local Supabase project with the CLI. Use API port 57321, database port 57322 and Mailpit port 57324. Set the Auth site URL to `http://127.0.0.1:3711` and allow `http://127.0.0.1:3711/auth/setup`. Enable email recovery and allow enough local mail for the test. Start the local stack with Auth, Storage and Mailpit.
-2. In a private shell, set the five variables from [.env.example](../.env.example) using the local stack's settings. Use `http://127.0.0.1:57321`, the CLI database URL on 127.0.0.1 with `?schema=eduplay_dev`, the local publishable and secret keys, and the site URL above. Keep secrets out of command history. The local guard rejects cloud URLs.
-3. Run `npm run setup:dev -- --project=local`, `npm run seed:dev -- --project=local` and the setup again before adding any non-seed records. The seed deliberately stops if unexpected identities exist.
-4. With these same variables run `npm run build` and `npm start -- -p 3711 -H 127.0.0.1`. Run `npm run test:local` in a second shell using the same local settings. The suite uses generated local sessions and leaves synthetic data in this disposable stack. Stop the local server and stack when done. Rebuild with your regular settings before using the application again.
+2. In a private shell, set the five required settings from [.env.example](../.env.example) using the local stack's settings. Use `http://127.0.0.1:57321`, the CLI database URL on 127.0.0.1 with `?schema=eduplay_dev`, the local publishable and secret keys, and the site URL above. Keep secrets out of command history. The local guard rejects cloud URLs.
+3. Run `pnpm run setup:dev --project=local`, `pnpm run seed:dev --project=local` and the setup again before adding any non-seed records. The seed deliberately stops if unexpected identities exist.
+4. With these same variables run `pnpm run build` and `pnpm start -p 3711 -H 127.0.0.1`. Run `pnpm run test:local` in a second shell using the same local settings. The suite uses generated local sessions and leaves synthetic data in this disposable stack. Stop the local server and stack when done. Rebuild with your regular settings before using the application again.

@@ -1,0 +1,21 @@
+# Send only build inputs. In particular, exclude credentials, local logs,
+# node_modules, .next, account exports, Git metadata and development fixtures.
+**
+!Dockerfile
+!package.json
+!pnpm-lock.yaml
+!next.config.ts
+!postcss.config.mjs
+!tsconfig.json
+!prisma/
+prisma/**
+!prisma/schema.prisma
+!public/
+!public/**
+!src/
+!src/**
+src/generated/
+**/.env*
+**/*.pem
+**/*.key
+**/*.log

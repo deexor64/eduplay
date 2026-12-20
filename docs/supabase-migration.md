@@ -31,7 +31,7 @@ New projects deploy [0_init](../prisma/migrations/0_init/migration.sql). Do not 
 
 1. Verify all six original checksums and compare the live schema to the R0 Prisma model. Confirm the private schema, six matching fixture identities, RLS and absence of lessons or attempts.
 2. Apply the transactional [R0 fixture bridge](../prisma/upgrade-r0-dev.sql) with Prisma db execute. It adds only the nullable unique Auth UUID and fills it for exact fixture matches. Any mismatch aborts the transaction.
-3. Require an empty Prisma migrate diff against the current model. Run `npx prisma migrate resolve --applied 0_init` and `npx prisma migrate status`. Preserve the six old history rows alongside the new baseline. Never reset a cloud project. If interrupted after step 2, verify the model and mappings before resuming at step 3.
+3. Require an empty Prisma migrate diff against the current model. Run `pnpm exec prisma migrate resolve --applied 0_init` and `pnpm exec prisma migrate status`. Preserve the six old history rows alongside the new baseline. Never reset a cloud project. If interrupted after step 2, verify the model and mappings before resuming at step 3.
 
 This bridge is specific to R0 synthetic fixtures. A historical installation needs its own inventory and reviewed mapping.
 

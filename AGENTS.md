@@ -11,7 +11,7 @@ This guidance applies to the whole repository. EduPlay is an interactive activit
 
 ## Repository conventions
 
-- Use npm and the checked-in lockfile. Follow the existing TypeScript, React and Next.js App Router conventions, including the `@/` alias for `src/`. Quote paths containing route groups or brackets in shell commands.
+- Use the pinned pnpm version and checked-in pnpm-lock.yaml. Keep all roles, API routes and server actions in one deployable Next.js app. Follow the existing TypeScript, React and Next.js App Router conventions, including the `@/` alias for `src/`. Quote paths containing route groups or brackets in shell commands.
 - Keep route handlers under `src/app/api`, request schemas in `src/validators`, application logic in `src/services` and server actions in `src/actions`. Reuse shared permission and policy logic across both server entry points.
 - Validate incoming data at runtime. Prefer inferred schema types and explicit result types over new `any` values. Keep server credentials and database clients out of browser modules.
 - Treat [prisma/schema.prisma](prisma/schema.prisma) and migration history as the current data model. Make schema changes with new reviewed migrations. Preserve IDs, relationships, template codes and legacy payloads.
@@ -26,7 +26,9 @@ This guidance applies to the whole repository. EduPlay is an interactive activit
 
 ## Checks and documentation
 
-Use Node.js 24 and npm 11. Run relevant checks from the root with `npm ci`, `npx prisma validate`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. The [verification plan](docs/verification.md) tracks two executable TODO tests for R3. Remove each TODO when its intended assertions pass.
+Use Node.js 24 and pnpm 10.34.9. Run relevant checks from the root with `pnpm install --frozen-lockfile`, `pnpm exec prisma validate`, `pnpm run lint`, `pnpm run typecheck`, `pnpm test` and `pnpm run build`. The [verification plan](docs/verification.md) tracks two executable TODO tests for R3. Remove each TODO when its intended assertions pass.
+
+Use Biome for formatting and general lint, with ESLint for Next.js rules. Limit formatting to touched files. For packaging changes follow [school deployment](docs/deployment.md) and repeat the container checks. Keep server secrets out of build arguments and the image.
 
 See [development setup](docs/development.md) before working with a database. The cloud development schema is `eduplay_dev`. Use the guarded setup for synthetic fixtures only. Keep the schema private and maintain row-level security on application tables. Do not run reset commands on cloud projects. Routine lint, test and build checks require no remote writes.
 
@@ -48,3 +50,21 @@ All generated code must prioritize human readability, maintainability, and clari
 - **Simplicity:** Prefer straightforward implementations over clever, overly abstract, or unnecessarily complicated solutions.
 
 Never sacrifice readability merely to reduce line count or minimize the amount of code.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

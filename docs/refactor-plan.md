@@ -1,6 +1,6 @@
 # EduPlay refactor plan
 
-**Status** — R0 and R1 completed locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R2–R5 are pending.
+**Status** — R0, R1 and R1.5 completed locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R2–R5 are pending.
 
 **Goal** — Preserve the three classroom activities and their saved history while making pupil access, assessment and a Supabase transition independently testable. Keep the current Next.js application and incrementally replace the parts that need work.
 
@@ -12,6 +12,7 @@ Read the [architecture](architecture.md) first. Use the check IDs in the [verifi
 | --- | --- | --- |
 | R0 | Existing checkout | Reproducible Supabase development setup and patched framework |
 | R1 | R0 test harness | Supabase Auth and Storage integrated with pupil access controls |
+| R1.5 | R1 application | Portable single-app deployment, pnpm and Biome |
 | R2 | R1 identity and access rules | Server-verified scores and compatible review |
 | R3 | R1 for filtering, R2 for final dashboard totals | Reliable progress reports and clear classroom controls |
 | R4 | R0 for rehearsal, R1–R3 for live transition | Verified Supabase migration with a recovery path |
@@ -36,6 +37,14 @@ Next up is **R2.1**. If a deployment is still accessible, prioritize the framewo
 - [x] **R1.4** Replace the EdgeStore upload hook and route with Supabase Storage. Separate private profile images from lesson assets. Restrict upload access, content types and size on the server. Use built-in avatars while private access is unavailable. Audit existing photo references.
 
 **Exit verified locally** — [V1–V4 evidence](verification.md) covers two pupils, all staff roles and recovery from an incomplete registration. Hosted delivery, OAuth and a production runtime role still require deployment checks. The [R0 baseline reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) preserved existing IDs and migration history.
+
+## R1.5 · Package the application for schools
+
+- [x] Pin pnpm on Node.js 24, replace the npm lockfile and move formatting and general lint checks to Biome. Retain Next.js-specific lint checks.
+- [x] Keep all roles, handlers and actions in one Next.js app with external Supabase Cloud and Prisma. Support native development, a non-root Docker image and single-service Compose.
+- [x] Document [school deployment](deployment.md), configuration, migrations, upgrades and verification. Treat roughly 1,000 concurrent users per school as a planning assumption pending load tests.
+
+**Exit verified locally** — [R1.5 evidence](verification.md#r15-evidence) covers V0–V4 and the container smoke checks. School rollout remains subject to the application and migration checks below.
 
 ## R2 · Move assessment to the server
 

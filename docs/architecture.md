@@ -1,6 +1,10 @@
 # EduPlay architecture
 
-This page describes the application after R1. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
+This page describes the application with R1.5 packaging. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
+
+## Deployment boundary
+
+Each school deploys one Next.js application containing every portal, route handler and server action. Supabase Cloud remains external. Prisma accesses PostgreSQL from the server. Development and native hosting use the normal Next.js output. The [Dockerfile](../Dockerfile) opts into standalone output with [file tracing](../next.config.ts) for template metadata, copies the public directory and Next static assets, and starts the server as a non-root user. Uploaded media and saved work live outside the container. [School deployment](deployment.md) covers settings, upgrades and sizing.
 
 ## Request paths
 

@@ -2,19 +2,34 @@
   "name": "interactive-learning-system",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint src prisma tests --max-warnings=0",
+    "lint": "biome lint --error-on-warnings && pnpm run lint:next",
     "postinstall": "prisma generate",
     "typecheck": "tsc --noEmit --incremental false",
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
     "seed:dev": "tsx prisma/seed.ts",
     "setup:dev": "tsx prisma/seed.ts --migrate",
-    "format": "prettier --write",
-    "format:check": "prettier --check",
-    "test:local": "tsx --conditions=react-server tests/local-supabase.ts"
+    "format": "biome format --write",
+    "format:check": "biome format",
+    "test:local": "tsx --conditions=react-server tests/local-supabase.ts",
+    "lint:next": "eslint src --max-warnings=0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "bcrypt",
+      "esbuild",
+      "prisma",
+      "sharp"
+    ]
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -53,6 +68,7 @@
     "zod": "^3.25.67"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@next/eslint-plugin-next": "16.5.3",
     "@tailwindcss/postcss": "^4",
     "@types/bcrypt": "^5.0.2",
@@ -63,7 +79,6 @@
     "@types/react-dom": "^19",
     "@typescript-eslint/parser": "8.76.0",
     "eslint": "10.17.0",
-    "prettier": "3.10.3",
     "prisma": "^6.9.0",
     "tailwindcss": "^4",
     "tsx": "^4.19.4",
