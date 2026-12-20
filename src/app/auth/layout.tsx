@@ -1,5 +1,5 @@
-import { AuthProvider } from "@/contexts/AuthProvider";
+import { AuthGuard } from "@/contexts/AuthProvider";
 
-export default function Layout(props: any) {
-  return <AuthProvider userType={[]}>{props.children}</AuthProvider>;
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return <AuthGuard userType={[]}>{children}</AuthGuard>;
 }

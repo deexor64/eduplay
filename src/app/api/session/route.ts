@@ -6,7 +6,12 @@ export async function GET(request: Request) {
     ["STUDENT", "TEACHER"],
     ["ADMIN", "TEACHER", "DEMONSTRATOR"],
   );
-  if (!result.status) return Response.json(result, { status: 401 });
+  if (!result.status) {
+    return Response.json(result, {
+      status: "unavailable" in result ? 503 : 401,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   const actor = result.data;
   return Response.json(
     {

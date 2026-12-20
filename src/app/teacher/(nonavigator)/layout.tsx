@@ -1,11 +1,11 @@
-import { AuthProvider } from "@/contexts/AuthProvider";
+import { AuthGuard } from "@/contexts/AuthProvider";
 import { Toaster } from "react-hot-toast";
 
-export default function TeacherLayout(props: any) {
+export default function TeacherLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AuthProvider userType={["TEACHER"]}>
+    <AuthGuard userType={["TEACHER"]}>
       <Toaster position="top-right" reverseOrder={false} /> {/* Notification provider */}
-      <div className="teacher-route">{props.children}</div>
-    </AuthProvider>
+      <div className="teacher-route">{children}</div>
+    </AuthGuard>
   );
 }

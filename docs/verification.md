@@ -52,6 +52,24 @@ docker run --rm --network host -e HOSTNAME=127.0.0.1 -e PORT=3711 \
   -e DATABASE_URL -e SUPABASE_SECRET_KEY eduplay:local
 ```
 
+### R1 sign-in follow-up after R1.5
+
+The [browser sign-in regression](development.md#browser-sign-in-regression) reproduced two consecutive session requests on a pupil login against `b3a17e1`. On 20 December 2026 the updated production build passed `pnpm run test:login` with disposable local Supabase. Pupil and teacher sign-in each issued one password request and one session request before activities loaded. Each hard reload added one session request. A pending submission blocked a second submit. Failed password retry and switching accounts after logout in the same tab passed.
+
+V0 and the V1–V4 service and HTTP suite passed with the combined live-session and profile query. Separate local Chromium checks covered the homepage link, valid Mailpit recovery, invalid recovery while signed in and signed out, and a pupil attempting to open the staff portal. The request counts measure browser behavior. Hosted latency and Google OAuth remain unmeasured.
+
+The [login tests](../tests/local-login.ts) also verify the success message before the pupil and teacher redirects and its absence on failed attempts. In separate Chromium checks at 390 and 1280 pixels wide, the full message stayed visible for about 815 ms including navigation. Returning to sign-in with a restored session skipped the message.
+
+#### Sign-in incident · 20 December 2026
+
+**Recovered. Root cause unconfirmed.** Supabase Auth returned 200 for a password sign-in, then the local app returned 401 from `GET /api/session`. The browser stayed on the sign-in page across reloads. The same session opened the portal after a fresh local server started. The user subsequently reported that sign-in was working again.
+
+Read-only checks of the development project found successful Auth user lookups and active, linked fixture profiles. The permission query succeeded during investigation. PostgreSQL logged three connection resets during the observation window. No evidence linked a reset to the failed request. The earlier permission helper returned the same 401 for access denials and service failures, so the original response cannot distinguish them.
+
+**Reproduction and mitigation.** With disposable Auth reachable and PostgreSQL deliberately unavailable, Chromium reproduced the same 200 followed by 401. The [session endpoint](../src/app/api/session/route.ts) now returns 503 for a failed database check or temporary Auth outage. The [browser tests](../tests/local-login.ts) verify that a 401 still blocks access, while a service failure triggers one automatic retry and can recover without another password submission. The [local suite](../tests/local-supabase.ts) checks that the failure response omits database details.
+
+**If it recurs**, record the UTC time, build revision, password and session HTTP statuses, and any sanitized `Session verification failed` stage and code. Compare those with Auth and PostgreSQL logs for the same interval. Exclude credentials, tokens, account details and raw network captures.
+
 ### R1.5 evidence
 
 Verified locally on 20 December 2026 against the R1.5 changes based on `292b0c4`.

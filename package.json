@@ -19,6 +19,7 @@
     "format": "biome format --write",
     "format:check": "biome format",
     "test:local": "tsx --conditions=react-server tests/local-supabase.ts",
+    "test:login": "tsx --test tests/local-login.ts",
     "lint:next": "eslint src --max-warnings=0"
   },
   "pnpm": {
@@ -79,6 +80,7 @@
     "@types/react-dom": "^19",
     "@typescript-eslint/parser": "8.76.0",
     "eslint": "10.17.0",
+    "playwright-core": "1.66.0",
     "prisma": "^6.9.0",
     "tailwindcss": "^4",
     "tsx": "^4.19.4",

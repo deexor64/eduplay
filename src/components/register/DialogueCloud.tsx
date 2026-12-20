@@ -8,7 +8,6 @@ interface DialogueMessage {
 }
 
 export default function DialogueCloud({ message }: { message: DialogueMessage }) {
-  
   let bubbleClasses = "";
   let triangleClasses = "";
 
@@ -27,11 +26,13 @@ export default function DialogueCloud({ message }: { message: DialogueMessage })
   }
 
   return (
-    <div className="absolute top-4 left-135 -translate-x-1/2 w-[24rem] flex items-start gap-3 z-50">
-      <div className={`relative px-4 py-3 rounded-2xl shadow-md text-lg font-medium ${bubbleClasses}`}>
+    <div className="absolute left-1/2 bottom-full mb-2 w-max max-w-full -translate-x-1/2 z-50 md:bottom-auto md:top-4 md:left-[calc(50%+6rem)] md:translate-x-0">
+      <div
+        className={`relative px-4 py-3 rounded-2xl shadow-md text-lg font-medium ${bubbleClasses}`}
+      >
         {message.message}
         <div
-          className={`absolute left-[-8px] top-3.5 w-0 h-0 border-t-8 border-b-8 border-r-8 ${triangleClasses} border-t-transparent border-b-transparent`}
+          className={`absolute hidden md:block left-[-8px] top-3.5 w-0 h-0 border-t-8 border-b-8 border-r-8 ${triangleClasses} border-t-transparent border-b-transparent`}
         ></div>
       </div>
     </div>

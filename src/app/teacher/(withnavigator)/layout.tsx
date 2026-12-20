@@ -1,14 +1,14 @@
 import NavigatorLayout from "@/components/navigator/NavigatorLayout";
-import { AuthProvider } from "@/contexts/AuthProvider";
+import { AuthGuard } from "@/contexts/AuthProvider";
 import { Toaster } from "react-hot-toast";
 
-export default function TeacherLayout(props: any) {
+export default function TeacherLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AuthProvider userType={["TEACHER"]}>
+    <AuthGuard userType={["TEACHER"]}>
       <Toaster position="top-right" reverseOrder={false} /> {/* Notification provider */}
       <NavigatorLayout>
-        <div className="teacher-route">{props.children}</div>
+        <div className="teacher-route">{children}</div>
       </NavigatorLayout>
-    </AuthProvider>
+    </AuthGuard>
   );
 }

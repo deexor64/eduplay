@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, redirect } from "next/navigation";
-import { createContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import type { TeacherRole, UserType } from "@prisma/client";
 import CatLoading from "@/components/shared/loading/CatLoading";
 import Unauthorized from "@/components/shared/loading/Unauthorized";
@@ -17,7 +17,82 @@ type Identity = {
 
 export const AuthContext = createContext<Partial<Identity>>({});
 
-export function AuthProvider({
+type SessionState = Identity | "loading" | "signed-out" | "denied" | "unavailable";
+export const SessionContext = createContext<SessionState>("loading");
+
+/** Keep one subscription across the sign-in redirect and portal navigation. */
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  if (!/^\/(auth|student|teacher)(\/|$)/.test(path)) return children;
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) {
+    return <main className="p-8">Sign-in is unavailable</main>;
+  }
+  // Recovery must consume the URL fragment before any normal session redirect.
+  if (path === "/auth/setup") return children;
+
+  return <SessionProvider>{children}</SessionProvider>;
+}
+
+/** Retry the read once on a network or service failure. Never replay a password or retry a denial. */
+async function loadIdentity(token: string, signal: AbortSignal): Promise<SessionState> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 500));
+    if (signal.aborted) break;
+    try {
+      const response = await fetch("/api/session", {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+      });
+      if (response.ok) return await response.json();
+      if (response.status === 401 || response.status === 403) return "denied";
+      if (response.status < 500) break;
+    } catch {
+      // A lost network connection may recover on the second read.
+    }
+  }
+  return "unavailable";
+}
+
+function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [account, setAccount] = useState<SessionState>("loading");
+
+  useEffect(() => {
+    let pending: AbortController | undefined;
+    let subject: string | undefined;
+    let lastToken: string | undefined;
+    const { data } = browserAuth().onAuthStateChange((event, session) => {
+      // Restoring a saved session can emit SIGNED_IN before INITIAL_SESSION.
+      // Only skip that duplicate. Later Auth events must still revalidate.
+      if (event === "INITIAL_SESSION" && session && lastToken === session.access_token) return;
+      lastToken = session?.access_token;
+
+      // Never let a late response restore the previous pupil on a shared device.
+      pending?.abort();
+      if (!session) {
+        subject = undefined;
+        setAccount("signed-out");
+        return;
+      }
+      if (subject !== session.user.id) setAccount("loading");
+      subject = session.user.id;
+
+      const controller = new AbortController();
+      pending = controller;
+      loadIdentity(session.access_token, controller.signal).then((identity) => {
+        if (!controller.signal.aborted) setAccount(identity);
+      });
+    });
+    return () => {
+      data.subscription.unsubscribe();
+      pending?.abort();
+    };
+  }, []);
+
+  return <SessionContext.Provider value={account}>{children}</SessionContext.Provider>;
+}
+
+/** Layouts decide which portal to render. Server operations verify access independently. */
+export function AuthGuard({
   children,
   userType,
 }: {
@@ -25,62 +100,35 @@ export function AuthProvider({
   userType: UserType[];
 }) {
   const path = usePathname();
-  const [account, setAccount] = useState<Identity | null>();
-  const [denied, setDenied] = useState(false);
-  const configured =
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const setup = path === "/auth/setup";
-
-  useEffect(() => {
-    if (!configured || setup) return;
-    let revision = 0;
-    const { data } = browserAuth().onAuthStateChange((_, session) => {
-      const current = ++revision;
-      if (!session) {
-        setAccount(null);
-        return;
-      }
-      fetch("/api/session", { headers: { Authorization: `Bearer ${session.access_token}` } })
-        .then(async (response) => {
-          if (!response.ok) throw new Error();
-          const identity = await response.json();
-          if (revision === current) {
-            setAccount(identity);
-            setDenied(false);
-          }
-        })
-        .catch(() => {
-          if (revision !== current) return;
-          setAccount(null);
-          setDenied(true);
-        });
-    });
-    return () => {
-      revision++;
-      data.subscription.unsubscribe();
-    };
-  }, [configured, setup, path]);
-
-  if (!configured) return <main className="p-8">Sign-in is unavailable</main>;
-  if (setup) return children;
-  if (account === undefined) return <CatLoading />;
-  if (!account) {
-    if (path !== "/auth/signin") redirect("/auth/signin");
+  const account = useContext(SessionContext);
+  if (path === "/auth/setup") return children;
+  if (account === "unavailable") {
     return (
-      <>
-        {denied && (
-          <p role="alert">
-            Account unavailable. Contact your administrator or sign in with another account.
-          </p>
-        )}
-        {children}
-      </>
+      <main className="mx-auto mt-16 max-w-md rounded-xl bg-white p-6 text-center text-gray-900">
+        <p role="alert">We couldn’t verify your session. Please try again.</p>
+        <button
+          type="button"
+          className="mt-4 rounded bg-violet-700 px-4 py-2 text-white"
+          onClick={() => window.location.reload()}
+        >
+          Retry
+        </button>
+        <button
+          type="button"
+          className="ml-4 underline"
+          onClick={() => browserAuth().signOut({ scope: "local" })}
+        >
+          Sign out
+        </button>
+      </main>
     );
   }
+  // Keep the sign-in form mounted until its verified success message finishes.
+  if (path === "/auth/signin") return children;
+  if (account === "loading") return <CatLoading />;
+  if (account === "signed-out" || account === "denied") redirect("/auth/signin");
 
   const demo = account.role === "DEMONSTRATOR";
-  if (path === "/auth/signin")
-    redirect(demo ? "/teacher/templates" : `/${account.userType.toLowerCase()}/activities`);
   if (
     !userType.includes(account.userType) ||
     (demo && !/^\/teacher\/templates(\/[^/]+\/sample)?$/.test(path))

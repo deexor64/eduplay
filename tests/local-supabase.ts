@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { developmentTarget } from "../prisma/dev-target";
 import { prisma } from "@/lib/prisma";
+import { GET as getSession } from "@/app/api/session/route";
 import { supabaseServer } from "@/lib/supabaseServer";
 import { syncTemplates } from "@/actions/templates/syncTemplates";
 import { updateActivityStatus } from "@/actions/activity/updateActivityStatus";
@@ -81,6 +82,21 @@ async function run() {
   await request(demo.token, "activities?page=1&limit=10", 401);
   await request(teacher.token, "users?userListType=STUDENT&page=1&limit=10", 401);
   await request(admin.token, "users?userListType=STUDENT&page=1&limit=10", 200);
+
+  stage = "V2 temporary database outage";
+  const query = prisma.$queryRaw;
+  try {
+    Reflect.set(prisma, "$queryRaw", () => {
+      throw new Error("Simulated database outage");
+    });
+    const response = await getSession(
+      new Request(origin + "/api/session", { headers: { Authorization: "Bearer " + first.token } }),
+    );
+    assert.equal(response.status, 503);
+    assert.doesNotMatch(await response.text(), /Simulated|Bearer|@/);
+  } finally {
+    Reflect.set(prisma, "$queryRaw", query);
+  }
 
   stage = "V2 status and session";
   await request("invalid", "session", 401);

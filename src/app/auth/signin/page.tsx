@@ -4,12 +4,18 @@ import PandaEar from "@/components/signin/PandaEar";
 import PandaFace from "@/components/signin/PandaFace";
 import PandaHand from "@/components/signin/PandaHand";
 import PandaPaw from "@/components/signin/PandaPaw";
-import React, { useState, useEffect } from "react";
+import React, { useContext, useState, useEffect } from "react";
+import { redirect } from "next/navigation";
+import { SessionContext } from "@/contexts/AuthProvider";
+import CatLoading from "@/components/shared/loading/CatLoading";
 import styles from "./signin.module.css";
 import { browserAuth } from "@/lib/supabaseBrowser";
 import DialogueCloud from "@/components/register/DialogueCloud";
 
+const SUCCESS_MESSAGE_MS = 800;
+
 export default function PandaSignIn() {
+  const session = useContext(SessionContext);
   // Panda
   const [isEmailFocused, setIsEmailFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
@@ -37,11 +43,33 @@ export default function PandaSignIn() {
 
   // Login
   const [uEmail, setUEmail] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<{
     message: string;
     type: "success" | "error" | "normal";
   } | null>(null);
+
+  useEffect(() => {
+    if (session === "signed-out" || session === "denied") setSigningIn(false);
+  }, [session]);
+
+  // Restored sessions and recovery redirects have no pending password submission.
+  const verified = typeof session === "object";
+  useEffect(() => {
+    if (!verified || !signingIn) return;
+    const timer = window.setTimeout(() => setSigningIn(false), SUCCESS_MESSAGE_MS);
+    return () => window.clearTimeout(timer);
+  }, [verified, signingIn]);
+
+  if (session === "loading" && !signingIn) return <CatLoading />;
+  if (verified && !signingIn) {
+    redirect(
+      session.role === "DEMONSTRATOR"
+        ? "/teacher/templates"
+        : `/${session.userType.toLowerCase()}/activities`,
+    );
+  }
 
   async function handleGoogleLogin() {
     const { error } = await browserAuth().signInWithOAuth({
@@ -53,8 +81,21 @@ export default function PandaSignIn() {
 
   async function handleEmailLogin(event: React.FormEvent) {
     event.preventDefault();
-    const { error } = await browserAuth().signInWithPassword({ email: uEmail.trim(), password });
-    if (error) setMessage({ message: "Check your email and password", type: "error" });
+    if (signingIn) return;
+    setSigningIn(true);
+    setMessage(null);
+    try {
+      const { error } = await browserAuth().signInWithPassword({ email: uEmail.trim(), password });
+      if (error) {
+        setSigningIn(false);
+        setMessage({ message: "Check your email and password", type: "error" });
+      } else {
+        setPassword("");
+      }
+    } catch {
+      setSigningIn(false);
+      setMessage({ message: "Sign-in unavailable. Please try again.", type: "error" });
+    }
   }
 
   async function handlePasswordReset() {
@@ -81,7 +122,18 @@ export default function PandaSignIn() {
       </div>
 
       <div className="relative w-[31.25rem] h-[31.25rem]">
-        {message && <DialogueCloud message={message} />}
+        {session === "denied" && (
+          <p role="alert" className="absolute bottom-full mb-2 rounded bg-white p-2 text-red-800">
+            Account unavailable. Contact your administrator or sign in with another account.
+          </p>
+        )}
+        <div role="status">
+          {verified ? (
+            <DialogueCloud message={{ message: "Voilà! That worked", type: "success" }} />
+          ) : (
+            message && <DialogueCloud message={message} />
+          )}
+        </div>
 
         {/* Panda Face */}
         <PandaFace isEmailFocused={isEmailFocused} />
@@ -98,6 +150,7 @@ export default function PandaSignIn() {
         {/* Form */}
         <form
           id="login-form"
+          inert={signingIn}
           onSubmit={handleEmailLogin}
           className="pt-10 pb-4 absolute top-[9.5rem] left-1/2 -translate-x-1/2 w-[23.75rem] h-[22rem] bg-green-200/30 rounded-lg p-12
             flex flex-col justify-center z-50 border-2 border-green-600/10  shadow-lg shadow-green-500/40 backdrop-blur-md"
@@ -106,6 +159,7 @@ export default function PandaSignIn() {
           {process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN === "true" && (
             <button
               type="button"
+              disabled={signingIn}
               onClick={handleGoogleLogin}
               className="cursor-pointer flex items-center justify-center gap-5 w-full py-2 bg-red-300 text-black rounded-lg hover:bg-red-400 transition mb-4"
             >
@@ -192,10 +246,12 @@ export default function PandaSignIn() {
 
           <button
             type="submit"
+            disabled={signingIn}
+            aria-live="polite"
             className="text-[0.95rem] p-2 w-full rounded bg-red-400 text-white
-            uppercase font-semibold cursor-pointer tracking-wider mt-2 hover:bg-red-500"
+            uppercase font-semibold cursor-pointer tracking-wider mt-2 hover:bg-red-500 disabled:cursor-wait"
           >
-            Login
+            {verified ? "Signed in" : signingIn ? "Signing in…" : "Login"}
           </button>
 
           <p className="text-center text-sm text-gray-500 mt-1 mb-6">
@@ -203,6 +259,7 @@ export default function PandaSignIn() {
             <button
               type="button"
               className="text-blue-600 cursor-pointer"
+              disabled={signingIn}
               onClick={handlePasswordReset}
             >
               Reset Password

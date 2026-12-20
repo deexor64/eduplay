@@ -1,12 +1,12 @@
 import StudentNavigatorLayout from "@/components/student/StudentNavigatorLayout";
-import { AuthProvider } from "@/contexts/AuthProvider";
+import { AuthGuard } from "@/contexts/AuthProvider";
 
-export default function StudentLayout(props: any) {
+export default function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AuthProvider userType={["STUDENT"]}>
+    <AuthGuard userType={["STUDENT"]}>
       <StudentNavigatorLayout>
-        <div className="student-page">{props.children}</div>
+        <div className="student-page">{children}</div>
       </StudentNavigatorLayout>
-    </AuthProvider>
+    </AuthGuard>
   );
 }

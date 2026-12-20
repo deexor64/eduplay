@@ -18,7 +18,9 @@ A teacher can use the same sorting template to teach food groups in Science or e
 
 Administrators register people individually or by Excel. Use the headings `firstName`, `lastName`, `email`, `indexNumber` and either `grade` for pupils or `role` for staff. Submit up to 100 rows without passwords. Each person gets an email link to set a password. If an import stops, retry the same rows. Use **Reset Password** on the sign-in page for expired links.
 
-An active account with a linked profile is required. Profile photos are private to their owner. Other screens use a built-in avatar. Upload JPEG, PNG or WebP images up to 5 MiB. Pupils can still review their own saved work after an activity is withdrawn.
+An active account with a linked profile is required. During password sign-in, the Login button shows **Signing in…** and temporarily blocks repeat submissions. Once EduPlay verifies access, the panda says **Voilà! That worked** for 800 ms before opening the portal. If the session check is temporarily unavailable, use **Retry** to check again without re-entering your password. On a shared device, choose **Sign out** before leaving.
+
+Profile photos are private to their owner. Other screens use a built-in avatar. Upload JPEG, PNG or WebP images up to 5 MiB. Pupils can still review their own saved work after an activity is withdrawn.
 
 ## From a curriculum topic to a classroom activity
 
