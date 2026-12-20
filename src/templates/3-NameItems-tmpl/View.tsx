@@ -25,6 +25,7 @@ export default function NameItems({
             </div>
             <input
               aria-label={"Name for item " + (index + 1)}
+              aria-describedby={feedback ? "feedback-" + itemID : undefined}
               readOnly={locked}
               className={
                 "w-full p-2 border-2 rounded text-center font-medium " +
@@ -34,7 +35,7 @@ export default function NameItems({
               value={values[itemID] ?? ""}
               onChange={(event) => onChange(itemID, event.target.value)}
             />
-            <Mark correct={feedback?.[itemID]} />
+            <Mark itemID={itemID} correct={feedback?.[itemID]} />
           </div>
         ))}
       </div>

@@ -1,101 +1,54 @@
-import { eligibleActivity } from "./eligibility";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { ActivityQuery } from "@/validators/activities/activitiesValidator";
+import { eligibleActivity } from "./eligibility";
 
-export default async function activitiesService(
-  data: any,
-): Promise<{ status: boolean; data: any }> {
-  const student = data.userPermissions.userType === "STUDENT" ? data.userPermissions : null;
-  if (student && !student.studentID) return { status: false, data: "Missing pupil" };
-
-  let whereActivities: any = {
+/** Apply eligibility and completion to the whole library before taking a page. */
+export default async function activitiesService(data: ActivityQuery) {
+  const pupil = data.userPermissions.userType === "STUDENT" ? data.userPermissions : null;
+  const ownProgress = pupil ? { progressFor: pupil.studentID } : undefined;
+  const where: Prisma.ActivityWhereInput = {
     section: data.section ? { contains: data.section, mode: "insensitive" } : undefined,
     title: data.title ? { contains: data.title, mode: "insensitive" } : undefined,
-    status: data.status,
     subject: data.subject,
-    grade: data.grade,
     difficulty: data.difficulty,
+    ...(pupil ? eligibleActivity(pupil, data.grade) : { status: data.status, grade: data.grade }),
   };
-
-  if (student) Object.assign(whereActivities, eligibleActivity(student, data.grade));
-
-  let selectActivities: any = {
-    activityID: true,
-    section: true,
-    title: true,
-    status: true,
-    subject: true,
-    grade: true,
-    difficulty: true,
-    isScored: true,
-    createdAt: true,
-  };
-
-  if (data.userPermissions.userType === "STUDENT") {
-    // status: Status is not shown to students
-    delete selectActivities.status;
+  if (ownProgress && data.completed) {
+    where.progress = data.completed === "Completed" ? { some: ownProgress } : { none: ownProgress };
   }
 
-  let activities = await prisma.activity.findMany({
-    where: whereActivities,
-    select: selectActivities,
+  const rows = await prisma.activity.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { activityID: "asc" }],
     skip: (data.page - 1) * data.limit,
     take: data.limit,
+    select: {
+      activityID: true,
+      section: true,
+      title: true,
+      status: !pupil,
+      subject: true,
+      grade: true,
+      difficulty: true,
+      isScored: true,
+      createdAt: true,
+      progress: ownProgress ? { where: ownProgress, select: { progressID: true } } : false,
+    },
   });
-
-  // Add "new" status atribute to activites if activity is a new one
-  const d = new Date(); // 14 days
-  const n = new Date();
-  d.setDate(n.getDate() - 14);
-
-  activities = activities.map((a: any) => {
-    const newActivity = a.createdAt >= d;
-    return { ...a, newActivity, createdAt: undefined };
-  });
-
-  // For students include a "Completed" field
-  // ISSUE: Not correctly counting total values with completed attribute
-  if (data.userPermissions.userType === "STUDENT") {
-    const studentID = student.studentID;
-
-    // Get all progress records for this student
-    const progresses = await prisma.progress.findMany({
-      where: { progressFor: studentID },
-      select: {
-        progressOf: true,
-        progressID: true,
-      },
-    });
-
-    // Create a map from activityID to progressID
-    const progressMap: { [key: string]: string } = {};
-    progresses.forEach((p) => {
-      progressMap[String(p.progressOf)] = p.progressID;
-    });
-
-    // Add completed attribute and progressID if completed
-    activities = activities.map((a: any) => {
-      const completed = progressMap[String(a.activityID)] !== undefined;
-      return completed
-        ? {
-            ...a,
-            newActivity: false,
-            completed: true,
-            progressID: progressMap[String(a.activityID)],
-          }
-        : { ...a, completed: false };
-    });
-
-    // Filter if filter is set
-    if (data.completed === "Completed") {
-      activities = activities.filter((a: any) => a.completed);
-    } else if (data.completed === "Not Completed") {
-      activities = activities.filter((a: any) => !a.completed);
-    }
-  }
-
-  // Total records
-  const total = await prisma.activity.count({
-    where: whereActivities,
+  const total = await prisma.activity.count({ where });
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 14);
+  const activities = rows.map(({ createdAt, progress, ...activity }) => {
+    const newActivity = createdAt >= cutoff;
+    if (!pupil) return { ...activity, newActivity };
+    const progressID = progress?.[0]?.progressID;
+    return {
+      ...activity,
+      newActivity: newActivity && !progressID,
+      completed: !!progressID,
+      progressID,
+    };
   });
 
   return { status: true, data: { activities, total } };

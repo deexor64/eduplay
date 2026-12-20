@@ -1,6 +1,6 @@
 # EduPlay architecture
 
-This page describes the application through R2. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
+This page describes the application through R3.4. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
 
 ## Deployment boundary
 
@@ -61,9 +61,17 @@ The [Prisma schema](../prisma/schema.prisma) defines eight application models.
 
 Activity status changes preserve the row. The [scheduled cleanup handler](../src/app/api/crons/cleanup/route.ts) currently returns success without deleting records. Retention rules and dependencies need review before enabling deletion.
 
+## Activity lists and progress
+
+The [shared library](../src/components/activity/ActivityLibrary.tsx) resets pagination when filters change, debounces text searches and uses the server total for navigation. [Portal reads](../src/hooks/usePortalData.ts) cancel obsolete requests and allow retries with the same filters. Staff retain publication filters and administrators retain status actions.
+
+The [list service](../src/services/activities/activitiesService.ts) combines eligibility and search with a progress relation scoped to the authenticated pupil. Completed requires a matching row. Not Completed requires its absence, so practice stays in that set. Count and page selection share the same conditions. Ordering is newest creation time first, then ascending activity ID. Only a pupil sees their own review ID.
+
+The [dashboard](../src/services/progress/progressService.ts) reads the pupil’s saved marks, submission times and linked titles and subjects. The latest five submissions appear first, with ascending progress ID breaking ties. Subject and overall percentages each round once after summing points. A record with a nonpositive maximum still counts as a completion and keeps its original mark, but contributes no points to either sum. No possible points yields 0% and no eligible best subject. Subject percentages determine subject badges. Reviews retain their own R2 snapshot rules.
+
 ## Template lifecycle
 
-1. [Template synchronization](../src/actions/templates/syncTemplates.ts) scans template directories and inserts missing metadata. Existing rows are skipped. Changing a sample in source leaves the stored copy unchanged.
+1. [Template synchronization](../src/actions/templates/syncTemplates.ts) is administrator-only. It checks folder and sample codes and validates every bundled sample before one transaction upserts the title, description, type and original sample JSON by code. Invalid samples or write conflicts leave the catalogue unchanged. Sync leaves absent codes, template IDs, teacher activities and progress intact. The development seed still only inserts missing templates.
 2. [CreateActivityLayout](../src/components/templates/CreateActivityLayout.tsx) loads the editor by template code. The editor validates its fields, stages files and replaces temporary references after upload. The service saves the resulting JSON in `Activity.activityData`.
 3. [ViewActivityLayout](../src/components/templates/ViewActivityLayout.tsx) loads the player in `SAMPLE`, `PREVIEW`, `VIEW` or `PROGRESS` mode. Only scored pupil sessions attempt a progress write.
 4. The [template contracts](../src/services/assessment/contracts.ts) convert editor data and unversioned records into a prompt and a separate answer key. Practice, preview and sample checks use the local key. Scored pupil reads omit it and replace image paths with item references.

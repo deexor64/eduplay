@@ -1,46 +1,66 @@
 "use server";
 
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import type { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import fs from "fs";
-import path from "path";
 import userPermissionCheck from "@/lib/utils/userPermissionCheck";
+import { readExercise } from "@/services/assessment/contracts";
+import { metadata } from "@/services/assessment/review";
 
+const text = z.string().trim().min(1);
+const template = z.object({
+  templateCode: text,
+  title: text,
+  description: text,
+  templateType: text,
+  sampleActivity: metadata
+    .omit({ isScored: true })
+    .extend({ activityData: z.record(z.unknown()) })
+    .passthrough(),
+});
+
+async function loadTemplate(directory: string, code: string) {
+  const raw = await readFile(path.join(directory, code, "meta.json"), "utf8");
+  const { templateCode, sampleActivity, ...fields } = template.parse(JSON.parse(raw));
+  if (
+    templateCode !== code ||
+    sampleActivity.templateCode !== code ||
+    !readExercise(code, sampleActivity.activityData)
+  ) {
+    throw Error("Invalid template sample");
+  }
+  // Preserve bundled JSON such as legacy isGraded, without storing the compiled prompt.
+  return {
+    templateCode,
+    fields: { ...fields, sampleActivity: sampleActivity as Prisma.InputJsonObject },
+  };
+}
+
+/** Refresh the bundled catalogue atomically. Never delete retired codes or edit lessons. */
 export async function syncTemplates(token: string) {
   const userPermissions = await userPermissionCheck(token, ["TEACHER"], ["ADMIN"]);
   if (!userPermissions.status) throw new Error("Unauthorized");
 
   try {
-    // Templates are dynamically listed
-    const templateDir = path.join(process.cwd(), "src/templates");
-    const folders = fs.readdirSync(templateDir);
-
-    for (const folder of folders) {
-      // skip non template folders
-      if (folder.split("-")[2] !== "tmpl") continue;
-
-      const metaPath = path.join(templateDir, folder, "meta.json");
-      const raw = fs.readFileSync(metaPath, "utf-8");
-      const meta = JSON.parse(raw);
-
-      // Check is template already synced
-      const template = await prisma.template.findUnique({
-        where: { templateCode: meta.templateCode },
-      });
-
-      if (template) continue;
-
-      // Repeated db query inside a for loop is one time
-      await prisma.template.create({
-        data: {
-          templateCode: meta.templateCode,
-          title: meta.title,
-          description: meta.description,
-          templateType: meta.templateType,
-          sampleActivity: meta.sampleActivity,
-        },
-      });
-    }
-  } catch (e) {
+    const directory = path.join(process.cwd(), "src/templates");
+    const entries = await readdir(directory, { withFileTypes: true });
+    const codes = entries
+      .filter((entry) => entry.isDirectory() && /^\d+-[\w-]+-tmpl$/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+    const templates = await Promise.all(codes.map((code) => loadTemplate(directory, code)));
+    await prisma.$transaction(
+      templates.map(({ templateCode, fields }) =>
+        prisma.template.upsert({
+          where: { templateCode },
+          create: { templateCode, ...fields },
+          update: fields,
+        }),
+      ),
+    );
+  } catch {
     throw new Error("Failed to sync templates");
   }
 }

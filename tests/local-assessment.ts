@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { chromium, type Page } from "playwright-core";
+import { author, library, tabletPlay } from "./local-usability";
 import { developmentTarget } from "../prisma/dev-target";
 import { prisma } from "@/lib/prisma";
 import fill from "@/templates/2-FillWords-tmpl/meta.json";
@@ -82,13 +83,14 @@ async function run() {
   try {
     const context = await browser.newContext({
       serviceWorkers: "block",
+      hasTouch: true,
       viewport: { width: 1360, height: 1000 },
     });
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     let posts = 0;
     let fail = false;
-    await page.route("**/*", (route) => {
+    await context.route("**/*", (route) => {
       const request = route.request();
       const { origin, pathname } = new URL(request.url());
       if (origin !== site && origin !== auth) return route.abort();
@@ -110,6 +112,8 @@ async function run() {
     await login(page, "teacher", password);
     for (const template of [fill, name, sort]) {
       const { templateCode, title, instructions, activityData } = template.sampleActivity;
+      stage = "editor " + templateCode;
+      await author(page, templateCode, section);
       const data = {
         section,
         title,
@@ -136,13 +140,20 @@ async function run() {
         assert.equal(posts, 0);
       }
     }
+    stage = "staff library";
+    await library(page, false, section);
     await context.clearCookies();
     await page.evaluate(() => localStorage.clear());
     stage = "pupil sign-in";
     await login(page, "student", password);
+    stage = "pupil library";
+    await library(page, true, section);
     for (const { templateCode, scored, practice, points } of activities) {
-      stage = "practice " + templateCode;
       const before = posts;
+      stage = "tablet " + templateCode;
+      await tabletPlay(page, templateCode, practice.activityID);
+      await page.setViewportSize({ width: 1360, height: 1000 });
+      stage = "practice " + templateCode;
       await page.goto(site + "/student/activities/" + practice.activityID);
       await complete(page, templateCode);
       await confirm(page, "Check");
@@ -168,7 +179,7 @@ async function run() {
       await confirm(page, "Submit");
       await page.getByText(/couldn't confirm/).waitFor();
       assert.equal(await page.getByText("You scored").count(), 0);
-      await page.mouse.click(50, 600);
+      await page.getByRole("button", { name: "Close", exact: true }).press("Enter");
       fail = false;
       stage = "retry " + templateCode;
       await confirm(page, "Submit");
@@ -177,6 +188,16 @@ async function run() {
         where: { progressOf: scored.activityID, progressFor: pupil.studentID },
       });
       assert.equal(rows.length, 1);
+      stage = "completed link " + templateCode;
+      await page.goto(site + "/student/activities");
+      await page.getByRole("searchbox", { name: "Section" }).fill(section);
+      await page.locator('[name="completed"]').selectOption("Completed");
+      const popup = page.waitForEvent("popup");
+      await page.locator('a[href="/student/progress/' + rows[0].progressID + '"]').tap();
+      const savedReview = await popup;
+      savedReview.setDefaultTimeout(8000);
+      await closeResult(savedReview, points);
+      await savedReview.close();
       stage = "review " + templateCode;
       await prisma.activity.update({
         where: { activityID: scored.activityID },
@@ -229,8 +250,18 @@ async function run() {
       assert.equal(await page.getByRole("button", { name: /^(Submit|Check|Reset)$/ }).count(), 0);
       assert.equal(posts, before + 3);
     }
+    stage = "dashboard retry";
+    await page.route("**/api/progress", (route) => route.abort(), { times: 1 });
+    await page.goto(site + "/student/progress");
+    await page.getByRole("button", { name: "Retry" }).tap();
+    const count = await prisma.progress.count({ where: { progressFor: pupil.studentID } });
+    await page
+      .getByText("Scored Completions")
+      .locator("..")
+      .getByText(String(count), { exact: true })
+      .waitFor();
     console.log(
-      "Sample, preview, practice, failed save, retry and review passed for all three templates.",
+      "Editors, libraries, tablet play, samples, previews, practice, failed saves, retries and reviews passed for all three templates.",
     );
   } finally {
     await browser.close();
@@ -241,7 +272,9 @@ run()
   .catch((error) => {
     console.error("Browser check stopped during", stage, error.name, error.code);
     console.error(
-      error.stack?.split("\n").find((line: string) => line.includes("local-assessment.ts:")),
+      error.stack
+        ?.split("\n")
+        .find((line: string) => /local-(assessment|usability).ts:/.test(line)),
     );
     process.exitCode = 1;
   })

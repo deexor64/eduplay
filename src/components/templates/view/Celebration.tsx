@@ -1,4 +1,4 @@
-import React from "react";
+import Dialog from "@/components/shared/Dialog";
 
 type CelebrationProps = {
   showCelebration: boolean;
@@ -42,14 +42,13 @@ export default function Celebration(props: CelebrationProps) {
   if (!props.showCelebration) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ background: "transparent" }}
-      onClick={handleClose}
+    <Dialog
+      label={"You scored " + props.score.baseScore + " out of " + props.score.maxScore}
+      onDismiss={handleClose}
     >
       {/* Confetti animation: only show if score is at least 50% */}
       {!isBelowHalf && (
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="fixed inset-0 motion-reduce:hidden pointer-events-none overflow-hidden">
           {[...Array(confettiCount)].map(function (_, i) {
             var color = confettiColors[i % confettiColors.length];
             var left = Math.random() * 100;
@@ -79,19 +78,19 @@ export default function Celebration(props: CelebrationProps) {
 
       {/* Celebration content */}
       <div
-        className="relative bg-white rounded-2xl shadow-2xl px-12 py-10 flex flex-col items-center max-w-md w-full text-center"
+        className="relative bg-white rounded-2xl shadow-2xl px-5 py-6 sm:px-12 sm:py-10 flex flex-col items-center max-w-md w-full text-center"
         onClick={function (e) {
           e.stopPropagation();
         }}
       >
         <div className={"text-4xl font-bold mb-2 " + messageColor}>{message}</div>
         <div className="text-2xl font-semibold text-gray-800 mb-4">You scored</div>
-        <div className="text-5xl font-extrabold text-blue-600 mb-2">
+        <div className="text-3xl sm:text-5xl font-extrabold text-blue-600 mb-2">
           {props.score.baseScore} / {props.score.maxScore}
         </div>
         <div className="text-lg text-gray-700 mb-4">{props.score.summary}</div>
         <button
-          className="mt-4 px-6 py-2 bg-blue-500 text-white rounded-lg shadow hover:bg-blue-600 transition"
+          className="mt-4 px-6 py-3 bg-blue-700 text-white rounded-lg shadow hover:bg-blue-600 transition"
           onClick={function (e) {
             e.stopPropagation();
             handleClose();
@@ -100,6 +99,6 @@ export default function Celebration(props: CelebrationProps) {
           Close
         </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

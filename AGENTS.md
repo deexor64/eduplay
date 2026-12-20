@@ -26,7 +26,7 @@ This guidance applies to the whole repository. EduPlay is an interactive activit
 
 ## Checks and documentation
 
-Use Node.js 24 and pnpm 10.34.9. Run relevant checks from the root with `pnpm install --frozen-lockfile`, `pnpm exec prisma validate`, `pnpm run lint`, `pnpm run typecheck`, `pnpm test` and `pnpm run build`. The [verification plan](docs/verification.md) tracks two executable TODO tests for R3. Remove each TODO when its intended assertions pass.
+Use Node.js 24 and pnpm 10.34.9. Run relevant checks from the root with `pnpm install --frozen-lockfile`, `pnpm exec prisma validate`, `pnpm run lint`, `pnpm run typecheck`, `pnpm test` and `pnpm run build`. Keep the [V8 and V9 regression tests](tests/classroom.test.ts) passing for completion filtering and progress summaries.
 
 Use Biome for formatting and general lint, with ESLint for Next.js rules. Limit formatting to touched files. For packaging changes follow [school deployment](docs/deployment.md) and repeat the container checks. Keep server secrets out of build arguments and the image.
 

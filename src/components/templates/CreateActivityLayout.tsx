@@ -191,7 +191,7 @@ export default function CreateActivityLayout() {
         <Instructions setFormData={setFormData} />
 
         {/* Template content */}
-        <Suspense>
+        <Suspense fallback={<p role="status">Loading editor…</p>}>
           {CreateActivityComponent ? (
             <CreateActivityComponent
               setMediaFiles={setMediaFiles}

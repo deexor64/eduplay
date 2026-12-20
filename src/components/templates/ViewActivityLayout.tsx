@@ -1,12 +1,12 @@
 "use client";
 
+import Retry from "@/components/shared/loading/Retry";
 import ActivityTitle from "./view/ActivityTitle";
 import CoverImage from "./view/CoverImage";
 import Footer from "./view/Footer";
 import Instructions from "./view/Instructions";
 import Guide from "./view/Guide";
 import Celebration from "./view/Celebration";
-import GuideButton from "./view/GuideButton";
 import { useEffect, useState } from "react";
 import Assistant, { type AssistantProps } from "@/components/student/Assistant";
 import { useParams } from "next/navigation";
@@ -49,6 +49,7 @@ export default function ViewActivityLayout({ viewMode }: { viewMode: ActivityVie
     VIEW: "/api/activities/" + activityID,
   };
   const endpoint = endpoints[viewMode];
+  const [attempt, setAttempt] = useState(0);
   const [lesson, setLesson] = useState<Lesson>();
   const [unavailable, setUnavailable] = useState(false);
 
@@ -76,10 +77,20 @@ export default function ViewActivityLayout({ viewMode }: { viewMode: ActivityVie
       if (!controller.signal.aborted) setUnavailable(true);
     });
     return () => controller.abort();
-  }, [endpoint, viewMode]);
+  }, [endpoint, viewMode, attempt]);
 
-  if (unavailable) return <main className="p-8">Activity unavailable.</main>;
-  if (!lesson) return <main className="p-8">Loading activity...</main>;
+  if (unavailable)
+    return (
+      <main className="p-8">
+        <Retry onRetry={() => setAttempt((value) => value + 1)}>Activity unavailable.</Retry>
+      </main>
+    );
+  if (!lesson)
+    return (
+      <main className="p-8">
+        <p role="status">Loading activity…</p>
+      </main>
+    );
   if (!lesson.activity) {
     const score = lesson.result?.score;
     return (
@@ -180,70 +191,66 @@ function Player({
     },
   };
   return (
-    <>
-      <div
-        className="fixed inset-0 bg-cover bg-center"
-        style={{
-          backgroundImage:
-            "url('/templates/" + activity.templateCode + "/activity-background.jpeg')",
-        }}
-      >
-        <div className="max-w-6xl mx-auto h-full overflow-y-auto p-4 pb-4 backdrop-blur-xs bg-transparent">
-          <CoverImage templateCode={activity.templateCode}>
-            <ActivityTitle viewMode={viewMode} templateCode={activity.templateCode}>
-              <span className="p-1 rounded-xl pl-2 pr-2 bg-stone-600/20 font-semibold text-amber-300 drop-shadow-sm">
-                {activity.section}
-              </span>
-              <span className="ml-2 text-gray-700">{activity.title}</span>
-            </ActivityTitle>
-            <Instructions instructions={activity}>{activity.instructions}</Instructions>
-          </CoverImage>
-          {prompt.kind === "fill" && <FillWords prompt={prompt} {...controls} />}
-          {prompt.kind === "name" && <NameItems prompt={prompt} {...controls} />}
-          {prompt.kind === "sort" && <SortItems prompt={prompt} {...controls} />}
-          {review && result ? (
-            <footer className="sticky bottom-0 rounded-xl bg-white text-center p-3">
-              <button
-                className="text-blue-800 font-semibold underline"
-                onClick={() => setShowCelebration(true)}
-              >
-                {result.legacy ? "Historical result" : "Saved result"} · {result.score.baseScore} /{" "}
-                {result.score.maxScore}
-              </button>
-            </footer>
-          ) : (
-            <Footer
-              scored={scored}
-              saving={saving}
-              setAssistantMessage={setAssistantMessage}
-              handleSubmit={handleSubmit}
-              reset={() => {
-                setValues({});
-                setResult(undefined);
-              }}
-            />
-          )}
-        </div>
-        {assistantMessage.show && (
-          <Assistant
-            assistantMessage={assistantMessage}
+    <div
+      className="fixed inset-0 bg-cover bg-center"
+      style={{
+        backgroundImage: "url('/templates/" + activity.templateCode + "/activity-background.jpeg')",
+      }}
+    >
+      <div className="max-w-6xl mx-auto h-full overflow-y-auto scroll-pb-28 p-2 sm:p-4 backdrop-blur-xs bg-transparent">
+        <CoverImage templateCode={activity.templateCode}>
+          <ActivityTitle viewMode={viewMode} templateCode={activity.templateCode}>
+            <span className="p-1 rounded-xl pl-2 pr-2 bg-stone-700 font-semibold text-white drop-shadow-sm">
+              {activity.section}
+            </span>
+            <span className="ml-2 text-gray-700">{activity.title}</span>
+          </ActivityTitle>
+          <Instructions instructions={activity}>{activity.instructions}</Instructions>
+        </CoverImage>
+        {prompt.kind === "fill" && <FillWords prompt={prompt} {...controls} />}
+        {prompt.kind === "name" && <NameItems prompt={prompt} {...controls} />}
+        {prompt.kind === "sort" && <SortItems prompt={prompt} {...controls} />}
+        {review && result ? (
+          <footer className="sticky bottom-0 rounded-xl bg-white text-center p-3">
+            <button
+              className="min-h-11 text-blue-800 font-semibold underline"
+              onClick={() => setShowCelebration(true)}
+            >
+              {result.legacy ? "Historical result" : "Saved result"} · {result.score.baseScore} /{" "}
+              {result.score.maxScore}
+            </button>
+          </footer>
+        ) : (
+          <Footer
+            openGuide={
+              (viewMode === "VIEW" || viewMode === "PREVIEW") && !activity.isScored
+                ? () => setShowGuide(true)
+                : undefined
+            }
+            scored={scored}
+            saving={saving}
             setAssistantMessage={setAssistantMessage}
-          />
-        )}
-        {showGuide && practice && (
-          <Guide showGuide={showGuide} setShowGuide={setShowGuide} resultData={practice} />
-        )}
-        {showCelebration && result && (
-          <Celebration
-            showCelebration={showCelebration}
-            setShowCelebration={setShowCelebration}
-            score={result.score}
+            handleSubmit={handleSubmit}
+            reset={() => {
+              setValues({});
+              setResult(undefined);
+            }}
           />
         )}
       </div>
-      {(viewMode === "VIEW" || viewMode === "PREVIEW") && !activity.isScored && (
-        <GuideButton setShowGuide={setShowGuide} />
+      {assistantMessage.show && (
+        <Assistant assistantMessage={assistantMessage} setAssistantMessage={setAssistantMessage} />
       )}
-    </>
+      {showGuide && practice && (
+        <Guide showGuide={showGuide} setShowGuide={setShowGuide} resultData={practice} />
+      )}
+      {showCelebration && result && (
+        <Celebration
+          showCelebration={showCelebration}
+          setShowCelebration={setShowCelebration}
+          score={result.score}
+        />
+      )}
+    </div>
   );
 }

@@ -21,7 +21,7 @@ The install generates the Prisma client. pnpm may report a skipped `@tailwindcss
 
 For a production-style launch after building, run `pnpm start`. See [school deployment](deployment.md) for the optional single-app Docker build and release workflow.
 
-The test runner executes the assertions for two known reporting defects as TODOs. Check the summary for failures separately from the TODO count. See [V8 and V9](verification.md). Tests use synthetic data and stubbed database calls.
+The unit suite includes [V8 and V9](verification.md) as required regressions. It uses synthetic data and stubbed database calls.
 
 ## Prepare an isolated Supabase project
 
@@ -74,4 +74,4 @@ Use `pnpm exec playwright-core install chromium` or set `BROWSER_TEST_PATH` to a
 
 ### Browser assessment regression
 
-With the same disposable demo profiles, local settings and Chromium as the login check, run `pnpm exec tsx tests/local-assessment.ts` from the repository root while the local build is serving port 3711. Run it separately from `pnpm run test:local`, which temporarily changes sample metadata. Both suites create synthetic records. The [browser suite](../tests/local-assessment.ts) exercises all three players and intercepts a failed save. The [HTTP suite](../tests/local-supabase.ts) checks transaction rollback and simultaneous submissions. Stop the test server and local stack afterward.
+With the same disposable demo profiles, local settings and Chromium as the login check, run `pnpm exec tsx tests/local-assessment.ts` from the repository root while the local build is serving port 3711. Run it separately from `pnpm run test:local`, which temporarily changes sample metadata. Both suites create synthetic records. The [browser suite](../tests/local-assessment.ts) uses [classroom checks](../tests/local-usability.ts) for all three editors, both libraries, keyboard and emulated touch input. It also checks failed saves, repeated reads and review. The [HTTP suite](../tests/local-supabase.ts) checks transaction rollback, simultaneous submissions, changed template metadata and pupil-specific reports. Use the first run on a fresh stack for the empty dashboard and exact weighted totals. Later runs retain previously created records. Stop the test server and local stack afterward.

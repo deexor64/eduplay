@@ -34,11 +34,11 @@ Profile photos are private to their owner. Other screens use a built-in avatar. 
 
 | Template | What the teacher prepares | What the pupil does |
 | --- | --- | --- |
-| **Sort Items** | Named baskets and a set of words or pictures | Drags each item into a basket, then checks the grouping. |
+| **Sort Items** | Named baskets and a set of words or pictures | Drags each item or selects **Choose baskets** to use a list, then checks the grouping. |
 | **Fill Words** | A passage with missing words, a word bank and optional extra choices | Types words into the gaps and checks the completed passage. |
 | **Name Items** | Pictures, expected names and an optional answer list | Types a name for each picture. |
 
-All three formats share instructions, reset controls, answer feedback and a result screen. In practice mode, the guide displays a summary based on the pupil's current answers.
+All three formats share expandable instructions, reset controls, written feedback and a result screen. Use Escape or the close button to leave the guide or result screen. In practice mode, the guide displays a summary based on the pupil's current answers.
 
 ### Organizing the library
 
@@ -50,7 +50,9 @@ All three formats share instructions, reset controls, answer feedback and a resu
 | Section | Teacher-defined text, such as “2. Living things” |
 | Publication | Unpublished, published or deleted |
 
-Teachers can search by title or section and filter by subject, grade, difficulty and status. Pupils can filter by completion and see badges for new and scored activities.
+Teachers can search by title or section and filter by subject, grade, difficulty and status. Pupils can filter by their own completion status and see badges for new and scored activities. The library shows the newest activities first. Changing a filter returns to page one. Use **Retry** if the list fails to load.
+
+Administrators can run **Sync Templates** again after an update to refresh template names, descriptions, types and samples. Existing lessons and pupil results stay intact.
 
 ## Practice, assessment and progress
 
@@ -63,13 +65,13 @@ Teachers can search by title or section and filter by subject, grade, difficulty
 
 For scored work, complete every item before submitting. EduPlay ignores capitalization and spaces at the ends of typed answers. If a save cannot be confirmed, leave the activity open and submit the same answers again. If the activity changed, reopen it to see the new version. A saved result opens read-only. Older work keeps its original grade even when the activity details are unavailable.
 
-The pupil dashboard summarizes completed scored activities, average score, strongest subject, subject breakdown, recent work and achievements. Practice sessions do not count toward these totals. Notifications can target individuals or a group, with read status tracked per account.
+The pupil dashboard summarizes completed scored activities, average score, strongest subject, subject breakdown, recent work and achievements. **Scored Completions** excludes practice. Recent work follows submission time, even after a teacher edits a lesson. The overall and subject percentages use total points earned divided by total points possible. For example, 75/100 and 25/50 combine to 100/150, or 67%. Notifications can target individuals or a group, with read status tracked per account.
 
 ## Current scope
 
 EduPlay organizes individual activities by grade, subject and section. Class enrolment, assigned sequences of lessons, a teacher gradebook and parent accounts are outside the current feature set. The **Games** button links to a separately configured destination.
 
-**Readiness for school use.** Supabase sign-in and private media are integrated. The server checks scored answers. Known progress-reporting issues remain. Use synthetic records until the [refactor plan](docs/refactor-plan.md) and migration checks are complete.
+**Readiness for school use.** Supabase sign-in and private media are integrated. The server checks scored answers. Use synthetic records until the [refactor plan](docs/refactor-plan.md) and migration checks are complete.
 
 ## Inside the project
 
@@ -90,7 +92,7 @@ Each school can run one Next.js app on its own host or a compatible platform. Al
 
 ## Local development
 
-Use Node.js 24 and pnpm 10.34.9. With pnpm installed or enabled through Corepack, run `pnpm install --frozen-lockfile` followed by `pnpm run dev` to open the homepage. Run `pnpm run lint`, `pnpm run typecheck`, `pnpm test` and `pnpm run build` to verify the baseline. Two known reporting bugs have executable TODO tests.
+Use Node.js 24 and pnpm 10.34.9. With pnpm installed or enabled through Corepack, run `pnpm install --frozen-lockfile` followed by `pnpm run dev` to open the homepage. Run `pnpm run lint`, `pnpm run typecheck`, `pnpm test` and `pnpm run build` to verify the baseline.
 
 See the [development guide](docs/development.md) for the isolated test environment and seed commands.
 

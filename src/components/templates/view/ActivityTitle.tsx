@@ -12,9 +12,9 @@ interface ActivityTitleProps {
 export default function ActivityTitle(props: ActivityTitleProps) {
   const { role } = useContext(AuthContext);
   return (
-    <header className="mb-2 bg-white/40 backdrop-blur p-2 pb-3 rounded-xl shadow-md flex items-center gap-3">
+    <header className="mb-2 bg-white/90 backdrop-blur p-2 pb-3 rounded-xl shadow-md flex flex-wrap items-center gap-3">
       {/* Title */}
-      <h1 className="text-xl font-bold text-gray-800">{props.children}</h1>
+      <h1 className="break-words min-w-0 text-xl font-bold text-gray-800">{props.children}</h1>
 
       {/* ViewMode tag (if not VIEW) */}
       {props.viewMode !== "VIEW" && (
@@ -31,7 +31,7 @@ export default function ActivityTitle(props: ActivityTitleProps) {
       {role !== "DEMONSTRATOR" && props.viewMode === "SAMPLE" && props.templateCode && (
         <Link
           href={`/teacher/templates/${props.templateCode}/create`}
-          className="ml-auto flex items-center gap-2 px-3 py-1 rounded-full text-white text-xs font-medium shadow-sm
+          className="ml-auto min-h-11 flex items-center gap-2 px-3 py-1 rounded-full text-white text-xs font-medium shadow-sm
           transition bg-blue-600 hover:bg-blue-700"
           target="_parent"
           rel="noopener noreferrer"
@@ -45,7 +45,7 @@ export default function ActivityTitle(props: ActivityTitleProps) {
           >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
           </svg>
-          <span className="hidden sm:inline">Template</span>
+          <span>Template</span>
         </Link>
       )}
     </header>

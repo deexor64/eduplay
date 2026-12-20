@@ -16,10 +16,10 @@ export function feedbackStyle(correct?: boolean) {
     : "border-red-500 bg-red-50 text-red-800";
 }
 
-export function Mark({ correct }: { correct?: boolean }) {
+export function Mark({ correct, itemID }: { correct?: boolean; itemID: string }) {
   if (correct === undefined) return null;
   return (
-    <span className={correct ? "text-green-800" : "text-red-800"}>
+    <span id={"feedback-" + itemID} className={correct ? "text-green-800" : "text-red-800"}>
       {correct ? " ✓ Correct" : " ✗ Incorrect"}
     </span>
   );

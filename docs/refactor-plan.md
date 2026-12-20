@@ -1,6 +1,6 @@
 # EduPlay refactor plan
 
-**Status** — R0 through R2 completed locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R3–R5 are pending.
+**Status** — R0 through R3.4 verified locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R3.5 is proposed. R4 and R5 are pending.
 
 **Goal** — Preserve the three classroom activities and their saved history while making pupil access, assessment and a Supabase transition independently testable. Keep the current Next.js application and incrementally replace the parts that need work.
 
@@ -18,7 +18,7 @@ Read the [architecture](architecture.md) first. Use the check IDs in the [verifi
 | R4 | R0 for rehearsal, R1–R3 for live transition | Verified Supabase migration with a recovery path |
 | R5 | R4 acceptance for each migrated component | Retired dependencies and a repeatable release process |
 
-Next up is **R3.1**. If a deployment is still accessible, prioritize the framework patch and restrict access to affected features while the remaining fixes are prepared. Rehearse data movement on synthetic records alongside the application changes. Keep the production switch separate from the grading change.
+The next planned migration work is the synthetic R4 rehearsal. Keep the production switch separate from the grading change.
 
 ## R0 · Set up development on Supabase
 
@@ -57,12 +57,16 @@ Next up is **R3.1**. If a deployment is still accessible, prioritize the framewo
 
 ## R3 · Repair reporting and classroom usability
 
-- [ ] **R3.1** In [activitiesService](../src/services/activities/activitiesService.ts), use the same pupil-specific completion condition for count and selection before pagination. Apply deterministic ordering and reset the page when filters change.
-- [ ] **R3.2** In [progressService](../src/services/progress/progressService.ts), order recent work by submission time. Normalize subject scores against possible points, handle empty totals and label the dashboard count as scored completions.
-- [ ] **R3.3** Require at least one actual blank in Fill Words. Use neutral accessible labels, independent answer ordering and feedback beyond color. Check touch, keyboard and small-screen controls. Provide clear loading, empty and retry states.
-- [ ] **R3.4** Make template sync repeatable for changed metadata. Preserve teacher activities and history. Consolidate duplicated filters and pagination only after pupil and staff behavior is covered.
+- [x] **R3.1** In [activitiesService](../src/services/activities/activitiesService.ts), use the same pupil-specific completion condition for count and selection before pagination. Apply deterministic ordering and reset the page when filters change.
+- [x] **R3.2** In [progressService](../src/services/progress/progressService.ts), order recent work by submission time. Normalize subject scores against possible points, handle empty totals and label the dashboard count as scored completions.
+- [x] **R3.3** Require at least one actual blank in Fill Words. Use neutral accessible labels, independent answer ordering and feedback beyond color. Check touch, keyboard and small-screen controls. Provide clear loading, empty and retry states.
+- [x] **R3.4** Make template sync repeatable for changed metadata. Preserve teacher activities and history. Consolidate duplicated filters and pagination only after pupil and staff behavior is covered.
 
-**Exit** — V8–V10 pass. A teacher can create and preview each format, an administrator can publish it, and a pupil can complete and reopen it.
+**Exit verified locally** — [R3 evidence](verification.md#r3-evidence) covers V8–V10, including browser authoring, preview, pupil play and review for every format. Administrator publication was checked through the server action. V10 used Chromium keyboard input, accessible names and emulated touch. Physical devices and spoken screen-reader output still need manual checks.
+
+### R3.5 · Proposed template refactor
+
+Consider a separate review of shared editor and player structure. Preserve [activity contracts](activity-contracts.md) and rerun V1 and V5–V10 before accepting structural changes. This proposal is outside R3.1–R3.4.
 
 ## R4 · Verify the Supabase transition and switch over
 

@@ -457,9 +457,30 @@ async function run() {
     const original = await prisma.template.findUniqueOrThrow({ where: { templateCode } });
     await prisma.template.update({
       where: { templateCode },
-      data: { sampleActivity: { changed: true } },
+      data: {
+        sampleActivity: { changed: true },
+        title: "Changed " + templateCode,
+        description: "Old",
+        templateType: "Old",
+      },
     });
     try {
+      const savedRow = await prisma.progress.findUniqueOrThrow({
+        where: { progressID: saved.progressID },
+      });
+      for (let pass = 0; pass < 2; pass++) {
+        await syncTemplates(admin.token);
+        assert.deepEqual(await prisma.template.findUnique({ where: { templateCode } }), original);
+        assert.deepEqual(await prisma.activity.findUnique({ where: { activityID } }), changed);
+        assert.deepEqual(
+          await prisma.progress.findUnique({ where: { progressID: saved.progressID } }),
+          savedRow,
+        );
+        assert.deepEqual(
+          await prisma.activity.findUnique({ where: { activityID: legacy.activityID } }),
+          legacy,
+        );
+      }
       await prisma.activity.update({
         where: { activityID },
         data: { title: "Edited", activityData: {}, status: "UNPUBLISHED" },
@@ -490,7 +511,12 @@ async function run() {
     } finally {
       await prisma.template.update({
         where: { templateCode },
-        data: { sampleActivity: original.sampleActivity! },
+        data: {
+          title: original.title,
+          description: original.description,
+          templateType: original.templateType,
+          sampleActivity: original.sampleActivity!,
+        },
       });
     }
   }
@@ -547,10 +573,107 @@ async function run() {
     }),
     2,
   );
+  stage = "V8 completion and staff pagination";
+  const author = await prisma.teacher.findUniqueOrThrow({ where: { userID: teacher.uid } });
+  const section = randomUUID();
+  const examples = await Promise.all(
+    ["A", "B", "C"].map((title, index) =>
+      prisma.activity.create({
+        data: {
+          instructions: fill.sampleActivity.instructions,
+          activityData: fill.sampleActivity.activityData,
+          templateCode: fill.templateCode,
+          section,
+          title,
+          createdBy: author.teacherID,
+          status: "PUBLISHED",
+          subject: "ENGLISH",
+          difficulty: "EASY",
+          grade: 2,
+          isScored: true,
+          createdAt: new Date(3000 - index * 1000),
+        },
+      }),
+    ),
+  );
+  const [a, b, c] = examples;
+  async function record(
+    progressFor: string,
+    progressOf: string,
+    baseScore: number,
+    maxScore: number,
+    createdAt: Date,
+  ) {
+    return prisma.progress.create({
+      data: {
+        progressFor,
+        progressOf,
+        baseScore,
+        maxScore,
+        createdAt,
+        summery: "Fixture",
+        data: {},
+      },
+    });
+  }
+  const own = await record(review.progressFor, c.activityID, 75, 100, new Date());
+  const other = await record(
+    secondProfile.studentID,
+    a.activityID,
+    75,
+    100,
+    new Date(Date.now() - 1000),
+  );
+  const path = "activities?limit=2&section=" + section;
+  const completed = (await request(first.token, path + "&page=1&completed=Completed", 200)).data;
+  assert.equal(completed.total, 1);
+  assert.equal(completed.activities.length, 1);
+  assert.equal(completed.activities[0].progressID, own.progressID);
+  assert.equal(completed.activities[0].title, "C");
+  assert.equal(completed.activities[0].newActivity, false);
+  const incomplete = (await request(first.token, path + "&page=1&completed=Not%20Completed", 200))
+    .data;
+  assert.equal(incomplete.total, 2);
+  assert.deepEqual(
+    incomplete.activities.map((item: { title: string }) => item.title),
+    ["A", "B"],
+  );
+  assert.ok(
+    incomplete.activities.every((item: object) => !("progressID" in item || "status" in item)),
+  );
+  const secondPage = (await request(first.token, path + "&page=2", 200)).data;
+  assert.equal(secondPage.total, 3);
+  assert.deepEqual(secondPage.activities, completed.activities);
+  const staffPage = (await request(teacher.token, path + "&page=2&status=PUBLISHED", 200)).data;
+  assert.equal(staffPage.total, 3);
+  assert.equal(staffPage.activities[0].status, "PUBLISHED");
+  assert.ok(!("progressID" in staffPage.activities[0]));
+
+  stage = "V9 submission order and weighted dashboard";
+  await record(secondProfile.studentID, b.activityID, 25, 50, new Date());
+  await prisma.activity.update({
+    where: { activityID: a.activityID },
+    data: { instructions: "Edited later" },
+  });
+  const dashboard = (await request(second.token, "progress", 200)).data;
+  assert.equal(dashboard.recent[0].title, "B");
+  assert.equal(dashboard.recent[1].title, "A");
+  assert.equal(dashboard.totalCompleted, summary.data.totalCompleted + 2);
+  if (summary.data.totalCompleted === 0) {
+    assert.equal(summary.data.averageScore, 0);
+    assert.deepEqual(summary.data.recent, []);
+    assert.equal(dashboard.averageScore, 67);
+    assert.deepEqual(dashboard.subjectStats, [{ subject: "ENGLISH", score: 67 }]);
+  }
+  assert.deepEqual(
+    await prisma.progress.findUnique({ where: { progressID: other.progressID } }),
+    other,
+  );
+
   stage = "V2 logout";
   await second.client.auth.signOut({ scope: "local" });
   await request(second.token, "session", 401);
-  console.log("V1–V7 local service and HTTP scenarios passed.");
+  console.log("V1–V9 local service and HTTP scenarios passed.");
 }
 
 run()

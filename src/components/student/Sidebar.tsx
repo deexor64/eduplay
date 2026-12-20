@@ -12,7 +12,7 @@ import Assistant from "./Assistant";
 
 export function LeftSidebar() {
   return (
-    <div className="fixed top-0 left-0 h-full w-28 flex flex-col justify-evenly items-center pt-5 gap-8 z-40">
+    <div className="fixed top-0 left-0 h-16 w-full bg-white/90 md:bg-transparent md:h-full md:w-28 flex md:flex-col justify-evenly items-center md:pt-5 md:gap-8 z-40 max-md:[&_img]:hidden max-md:[&_span]:mt-0 max-md:[&_a]:py-3 max-md:[&_button]:py-3 max-md:text-sm">
       {/* Activities */}
       <Link href="/student/activities" title="Activities">
         <div className="transition-transform duration-200 hover:scale-110 drop-shadow-white drop-shadow-xl  cursor-pointer bg-transparent rounded-lg flex flex-col items-center">
@@ -34,7 +34,7 @@ export function LeftSidebar() {
       </Link>
       {/* Progress */}
       <Link href="/student/progress" title="Progress">
-        <div className="transition-transform duration-200 hover:scale-110 drop-shadow-amber-400 drop-shadow-xl  cursor-pointer bg-transparent rounded-lg mt-5 flex flex-col items-center">
+        <div className="transition-transform duration-200 hover:scale-110 drop-shadow-amber-400 drop-shadow-xl  cursor-pointer bg-transparent rounded-lg md:mt-5 flex flex-col items-center">
           <Image src="/images/student/progress.png" alt="Cup" width={50} height={50} />
           <span className="mt-2 text-md text-gray-700 font-bold">Progress</span>
         </div>
@@ -103,11 +103,11 @@ export function RightSidebar() {
   }
 
   return (
-    <div className="fixed top-0 right-0 h-full w-28 flex flex-col justify-evenly items-center pt-5 gap-8 z-40">
+    <div className="fixed bottom-0 right-0 h-16 w-full bg-white/90 md:bg-transparent md:h-full md:w-28 flex md:flex-col justify-evenly items-center md:pt-5 md:gap-8 z-40 max-md:[&_img]:hidden max-md:[&_span]:mt-0 max-md:[&_a]:py-3 max-md:[&_button]:py-3 max-md:text-sm">
       {/* Avatar */}
       <Link href="/student/profile" title="Profile">
         <div className="flex flex-col items-center">
-          <div className="w-[80px] h-[80px] rounded-full overflow-hidden relative border-2 border-stone-200">
+          <div className="hidden md:block w-[80px] h-[80px] rounded-full overflow-hidden relative border-2 border-stone-200">
             <PrivateImage
               photo
               src={navigatorInfo.displayPicUrl}
@@ -122,12 +122,12 @@ export function RightSidebar() {
       <Link href="/student/notifications" title="Notifications">
         <div
           title="Notifications"
-          className="relative transition-transform duration-200 hover:scale-110 drop-shadow-amber-400 drop-shadow-xl  cursor-pointer bg-transparent rounded-lg mt-5 flex flex-col items-center"
+          className="relative transition-transform duration-200 hover:scale-110 drop-shadow-amber-400 drop-shadow-xl  cursor-pointer bg-transparent rounded-lg md:mt-5 flex flex-col items-center"
         >
           <Image src="/images/student/envelop.png" alt="Notifications" width={60} height={60} />
           {(navigatorInfo.unreadCount ?? 0) > 0 && (
-            <span className="absolute -top-2 right-4 bg-amber-500 w-5 h-5 text-white text-xs rounded-full px-1 text-center">
-              {/*{navigatorInfo.unreadCount}*/}
+            <span className="absolute -top-2 right-0 md:right-4 bg-amber-500 w-3 h-3 md:w-5 md:h-5 text-white text-xs rounded-full px-1 text-center">
+              <span className="sr-only">Unread messages</span>
             </span>
           )}
           <span className="mt-2 text-md text-gray-700 font-bold">Notifications</span>

@@ -1,6 +1,6 @@
 # Verification plan
 
-Use this checklist with the [refactor plan](refactor-plan.md). V0–V7 have local evidence below. V8–V11 track the remaining work.
+Use this checklist with the [refactor plan](refactor-plan.md). V0–V10 have local evidence below. V11 remains pending.
 
 ## Current checks
 
@@ -15,7 +15,7 @@ pnpm test
 pnpm run build
 ```
 
-[Classroom tests](../tests/classroom.test.ts) exercise the sample and saved-review services with synthetic responses for all three formats, a missing review and the empty dashboard. Node runs two TODO tests, V8 and the ordering portion of V9, and reports their known assertion failures separately. [Setup tests](../tests/dev-target.test.ts) check direct and pooled development targets and reject invalid configurations.
+[Classroom tests](../tests/classroom.test.ts) exercise the sample and saved-review services with synthetic responses for all three formats, a missing review and the empty dashboard. V8 and V9 run as required regressions, including pupil and staff queries, recency, weighted scores and zero possible points. [Setup tests](../tests/dev-target.test.ts) check direct and pooled development targets and reject invalid configurations.
 
 ### Container smoke checks
 
@@ -51,6 +51,18 @@ docker build -t eduplay:local \
 docker run --rm --network host -e HOSTNAME=127.0.0.1 -e PORT=3711 \
   -e DATABASE_URL -e SUPABASE_SECRET_KEY eduplay:local
 ```
+
+### R3 evidence
+
+20 December 2026, working tree based on `ed520a2` after R2 at `054dd0f`. All records were synthetic. The native production build used the [disposable local setup](development.md#optional-local-integration-suite) on loopback port 3711.
+
+- **V0** Node 24.12.0 and pnpm 10.34.9 passed the commands above in a clean copy without environment files. Both the unconfigured and local Supabase builds generated 27 static pages. The unit suite passed 28 tests with zero failures or TODOs. Setup, seed and setup again each verified six profiles, three templates and two private buckets before the two optional browser accounts were added. Local Prisma reported both migrations current and PostgreSQL showed RLS on all eight application tables.
+- **V1–V4** Both `pnpm run test:login` cases and the [local service and HTTP suite](../tests/local-supabase.ts) via `pnpm run test:local` passed. They exercised staff roles, session recovery, suspension, logout, profile conflicts, grade eligibility, withdrawal, two pupils, private media, registration retry and an XLSX batch. Each bundled template recovered its original title, description, type and sample after a synthetic change and two administrator syncs. The template ID, linked activities and stored attempts remained intact.
+- **V5–V7** Chromium saved and opened previews through all three editors. Fill Words rejected prose without a blank. Sample, preview and practice checks sent no progress requests. The HTTP suite exercised publication, submission validation, rollback and six concurrent retries returning one 75/100 result per format. Browser checks reopened each saved result through the Completed filter and checked both read-only review formats. Historical scores survived changes to the source lesson and template metadata.
+- **V8** With two rows per page and another pupil’s result for A, the first pupil saw only C under Completed, total 1. Not Completed returned A and B, total 2. The unfiltered second page returned C, total 3. Both browser libraries returned to page one on filter changes and retained filters through a failed request and retry.
+- **V9** On the fresh stack the second pupil started with zero completions, 0% and no recent work. After two submissions and a later edit of A, B remained first. The subject and overall values for 75/100 and 25/50 were both 67%. The dashboard count matched the pupil’s saved rows after a failed read and retry.
+- **V10** Run `pnpm exec tsx tests/local-assessment.ts` as described in [browser assessment](development.md#browser-assessment-regression). The [usability checks](../tests/local-usability.ts) used Chromium at 600 × 800 with emulated taps and keyboard input. They checked accessible field and image names, instruction toggles, basket choices, Escape and focus return, written feedback, empty lists and failed reads. Filters fit at 390 pixels. [Player checks](../tests/local-assessment.ts) also exercised mouse dragging and preserved responses after a simulated save failure. A revision conflict and a failed save displayed no score.
+- **Gaps** Accessible-name checks do not measure actual screen-reader speech. Verify spoken prompts and feedback with assistive technology and repeat on physical classroom tablets. Administrator publication and sync used server actions. The registration batch used the parser and HTTP endpoint. No school or cloud data, hosted email delivery, production role, container networking, load testing or V11 migration was exercised.
 
 ### R2 evidence
 

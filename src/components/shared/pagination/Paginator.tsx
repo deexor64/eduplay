@@ -1,17 +1,5 @@
-import React from "react";
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronLeft, faChevronRight, faChevronDown } from '@fortawesome/free-solid-svg-icons';
-
-/* 
-
-  need a usestate varible with these fields
-  
-  const [pagination, setPagination] = useState({
-    page: 1, 
-    limit: 10
-  }); 
-  
-*/
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faChevronLeft, faChevronRight, faChevronDown } from "@fortawesome/free-solid-svg-icons";
 
 type PaginationState = {
   page: number;
@@ -21,23 +9,27 @@ type PaginationState = {
 type PaginatorProps = {
   totalItems: number;
   pagination: PaginationState;
-  setPagination: Function,
+  setPagination: (value: PaginationState) => void;
+  pupil?: boolean;
 };
 
 export default function Paginator(props: PaginatorProps) {
   const { totalItems, pagination, setPagination } = props;
 
-  const totalPages = Math.ceil(totalItems / pagination.limit);
+  const totalPages = Math.max(pagination.page, Math.ceil(totalItems / pagination.limit));
 
   return (
-    <div className="sticky bottom-4 w-full left-0 mt-6 flex flex-col sm:flex-row justify-between items-center gap-4 px-6 py-2
-      bg-gray-100/90 backdrop-blur-sm shadow-lg border border-gray-300/50 rounded-2xl">
+    <nav
+      aria-label="Pagination"
+      className={
+        "w-full mt-6 flex flex-wrap justify-between items-center gap-3 p-3 shadow-lg border rounded-2xl " +
+        (props.pupil ? "bg-purple-100 border-purple-200" : "bg-gray-100 border-gray-300")
+      }
+    >
       <PageNavigation
         currentPage={pagination.page}
         totalPages={totalPages}
-        onPrev={() =>
-          setPagination({ ...pagination, page: Math.max(1, pagination.page - 1) })
-        }
+        onPrev={() => setPagination({ ...pagination, page: Math.max(1, pagination.page - 1) })}
         onNext={() =>
           setPagination({
             ...pagination,
@@ -48,9 +40,9 @@ export default function Paginator(props: PaginatorProps) {
 
       <ItemsPerPageSelector
         value={pagination.limit}
-        onChange={(limit) => setPagination({ page: 1, limit: limit})}
+        onChange={(limit) => setPagination({ page: 1, limit: limit })}
       />
-    </div>
+    </nav>
   );
 }
 
@@ -69,7 +61,7 @@ function PageNavigation(props: PageNavigationProps) {
       <button
         onClick={onPrev}
         disabled={currentPage <= 1}
-        className="flex items-center justify-center w-10 h-10 rounded-xl border border-gray-300 
+        className="flex items-center justify-center w-11 h-11 rounded-xl border border-gray-300
           bg-white hover:bg-gray-50 hover:border-gray-400 disabled:opacity-40 disabled:cursor-not-allowed
           transition-all duration-200 shadow-sm hover:shadow-md"
         aria-label="Previous page"
@@ -77,16 +69,20 @@ function PageNavigation(props: PageNavigationProps) {
         <FontAwesomeIcon icon={faChevronLeft} className="text-gray-600 text-base" />
       </button>
 
-      <div className="flex items-center gap-2 px-4 py-2 bg-white/70 rounded-xl border border-gray-200">
+      <div
+        role="status"
+        className="flex items-center gap-2 px-2 py-2 bg-white/70 rounded-xl border border-gray-200"
+      >
         <span className="text-sm text-gray-700">
-          Page <span className="font-semibold text-gray-900">{currentPage}</span> of <span className="font-semibold text-gray-900">{totalPages}</span>
+          Page <span className="font-semibold text-gray-900">{currentPage}</span> of{" "}
+          <span className="font-semibold text-gray-900">{totalPages}</span>
         </span>
       </div>
 
       <button
         onClick={onNext}
         disabled={currentPage >= totalPages}
-        className="flex items-center justify-center w-10 h-10 rounded-xl border border-gray-300 
+        className="flex items-center justify-center w-11 h-11 rounded-xl border border-gray-300
           bg-white hover:bg-gray-50 hover:border-gray-400 disabled:opacity-40 disabled:cursor-not-allowed
           transition-all duration-200 shadow-sm hover:shadow-md"
         aria-label="Next page"
@@ -108,8 +104,9 @@ function ItemsPerPageSelector(props: ItemsPerPageSelectorProps) {
       <span className="text-sm text-gray-700 font-medium">Items per page:</span>
       <div className="relative">
         <select
-          className="appearance-none px-4 py-2 pr-10 border border-gray-300 rounded-xl bg-white 
-            text-gray-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 
+          aria-label="Items per page"
+          className="min-h-11 appearance-none px-4 py-2 pr-10 border border-gray-300 rounded-xl bg-white
+            text-gray-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500
             focus:border-transparent hover:border-gray-400 transition-all duration-200 shadow-sm"
           value={props.value}
           onChange={(e) => props.onChange(parseInt(e.target.value))}

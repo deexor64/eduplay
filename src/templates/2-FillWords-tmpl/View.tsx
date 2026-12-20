@@ -16,7 +16,7 @@ export default function FillWords({
       <h2 className="text-xl font-semibold mb-4">Fill in the Missing Words</h2>
       <div className="mb-6 p-4 bg-gray-50 rounded-lg border border-gray-200 min-h-70">
         <h3 className="text-lg font-semibold mb-3 text-gray-800">Paragraph</h3>
-        <div className="text-gray-800 leading-10 text-lg whitespace-pre-wrap">
+        <div className="text-gray-800 leading-10 text-lg whitespace-pre-wrap break-words">
           {prompt.segments.map((part) => {
             if (typeof part === "string") return part;
             const { itemID } = part;
@@ -26,16 +26,20 @@ export default function FillWords({
               <span key={itemID}>
                 <input
                   aria-label={"Blank " + itemID.slice(1)}
+                  aria-describedby={feedback ? "feedback-" + itemID : undefined}
                   readOnly={locked}
                   className={
-                    "inline-block px-1 mx-1 h-8 rounded border-2 text-center font-medium " +
+                    "inline-block px-1 mx-1 min-h-11 rounded border-2 text-center font-medium " +
                     feedbackStyle(correct)
                   }
-                  style={{ width: Math.max(80, value.length * 10 + 20), maxWidth: "100%" }}
+                  style={{
+                    width: Math.max(80, value.length * 10 + 20),
+                    maxWidth: "calc(100% - 0.5rem)",
+                  }}
                   value={value}
                   onChange={(event) => onChange(itemID, event.target.value)}
                 />
-                <Mark correct={correct} />
+                <Mark itemID={itemID} correct={correct} />
               </span>
             );
           })}
