@@ -7,11 +7,11 @@ import activitiesService from "@/services/activities/activitiesService";
 export async function POST(req: NextRequest) {
   try {
     const headers = req.headers;
-    const formData = await req.json();
+    const formData = await req.json().catch(() => null);
 
     const parsed = await createActivityValidator(headers, formData);
     if (!parsed.status)
-      return NextResponse.json({ status: false, data: parsed.data }, { status: 401 });
+      return NextResponse.json({ status: false, data: parsed.data }, { status: parsed.code });
 
     const query = await createActivityService(parsed.data);
     if (!query.status) return NextResponse.json(query, { status: 500 });

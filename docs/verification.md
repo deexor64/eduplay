@@ -1,6 +1,6 @@
 # Verification plan
 
-Use this checklist with the [refactor plan](refactor-plan.md). V0–V4 have local evidence below. V5–V11 track the remaining work.
+Use this checklist with the [refactor plan](refactor-plan.md). V0–V7 have local evidence below. V8–V11 track the remaining work.
 
 ## Current checks
 
@@ -52,6 +52,19 @@ docker run --rm --network host -e HOSTNAME=127.0.0.1 -e PORT=3711 \
   -e DATABASE_URL -e SUPABASE_SECRET_KEY eduplay:local
 ```
 
+### R2 evidence
+
+20 December 2026, local R2 working tree based on `0fe0256`. All records were synthetic. The [disposable integration setup](development.md#optional-local-integration-suite) used the native production build on loopback port 3711. The test app and Supabase stack were stopped afterward.
+
+- **V0** Node 24.12.0 and pnpm 10.34.9 passed the commands above in a separate checkout without environment files. Lint, type checks and both unconfigured and local builds passed. Next.js generated 28 static pages. Unit tests reported 23 passes, zero failures and the two unchanged R3 TODOs. Guarded setup, seed and setup again verified six profiles, three templates and two private buckets before adding the optional browser accounts. Local Prisma reported both migrations current and all eight app tables retained RLS.
+- **Migration** The [inventory](../prisma/inventory-progress.sql) returned zero duplicate pairs in the disposable app schema before and after testing. A separate synthetic table contained one duplicate pair. The migration raised its retention exception and rolled back. The same two records remained. No retention choice was made for existing data.
+- **V1–V4** Both `pnpm run test:login` cases and `pnpm run test:local` passed. The [service and HTTP suite](../tests/local-supabase.ts) covered sync twice, staff roles, status, session failure, logout, missing and conflicting profiles, grade scope, withdrawal, two pupils, private media, registration retry after simulated failure, and a generated XLSX batch through the parser and registration endpoint including duplicate rejection.
+- **V5** HTTP authoring, preview, publication and play passed for each template. [Contract tests](../tests/assessment.test.ts) cover repeated words and images, empty and invalid blanks, mixed case, whitespace, answer IDs, hidden names, external legacy references and rounding. Scored prompts omitted keys and answer-bearing filenames. Incomplete, forged and unauthorized submissions made no progress.
+- **V6** For each template a forced exception after insertion rolled back the transaction. Six simultaneous HTTP submissions with three correct out of four returned one progress ID and 75/100. Reordering answers returned the same result. Different answers and stale revisions returned conflicts.
+- **V7** The suite changed stored sample metadata temporarily and edited and withdrew the source lesson. Versioned reviews preserved the original title, revision, answers, feedback and score. The owner retained access to the saved private picture. Historical rows kept their original IDs, JSON and 17/50.
+- **Browser** `pnpm exec tsx tests/local-assessment.ts` passed in Chromium for every template. Sample, preview and practice checks issued zero progress requests. A real revision conflict and an intercepted 500 showed no score. Retrying after the 500 preserved the responses. Both current and historical reviews were read-only and reopened the saved result.
+- **Gaps** Authoring, publication and the Excel batch were exercised at the service or HTTP boundary. The editor and registration forms were not automated in this run. No cloud inventory or migration, hosted delivery, external image transfer, production database role, load test or touch and screen-reader assessment was performed.
+
 ### R1 sign-in follow-up after R1.5
 
 The [browser sign-in regression](development.md#browser-sign-in-regression) reproduced two consecutive session requests on a pupil login against `b3a17e1`. On 20 December 2026 the updated production build passed `pnpm run test:login` with disposable local Supabase. Pupil and teacher sign-in each issued one password request and one session request before activities loaded. Each hard reload added one session request. A pending submission blocked a second submit. Failed password retry and switching accounts after logout in the same tab passed.
@@ -98,7 +111,7 @@ The browser checks were manual automation outside the repository. Use [the local
 
 ### Cloud verification
 
-The R0 development project originally had six applied migrations. All six checksums matched revision `d15b024` and Prisma found no pre-upgrade drift. [Reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) preserved these six history records and added the resolved baseline. Prisma reported no model drift and current migration status. The repository contains one migration for fresh projects.
+The R0 development project originally had six applied migrations. All six checksums matched revision `d15b024` and Prisma found no pre-upgrade drift. [Reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) preserved these six history records and added the resolved baseline. Prisma reported no model drift and current migration status. This audit preceded the R2 migration.
 
 A read-only audit confirmed six matching fixture Auth IDs, three templates, two private buckets and RLS on all eight application tables. Neither browser role has schema usage. There were no custom profile photos, remote sample URLs, activities, saved attempts or browser Storage policies. Cloud Auth accepted the publishable key and required email confirmation. The Google provider was disabled. This inventory covers only the dedicated development project. No classroom data was imported.
 

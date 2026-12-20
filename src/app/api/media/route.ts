@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { supabaseServer } from "@/lib/supabaseServer";
 import userPermissionCheck, { bearerToken } from "@/lib/utils/userPermissionCheck";
@@ -39,6 +40,12 @@ export async function GET(request: Request) {
     search.get("record"),
   );
   if (!object) return new Response(null, { status: 404 });
+  if (object.category === "bundled") {
+    const bytes = await readFile("public" + object.path);
+    return new Response(new Uint8Array(bytes), {
+      headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" },
+    });
+  }
   const bucket = supabaseServer().storage.from(buckets[object.category]);
   const { data, error } = await bucket.download(object.key);
   if (error) return new Response(null, { status: 404 });

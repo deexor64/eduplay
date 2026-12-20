@@ -1,6 +1,6 @@
 # EduPlay refactor plan
 
-**Status** — R0, R1 and R1.5 completed locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R2–R5 are pending.
+**Status** — R0 through R2 completed locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R3–R5 are pending.
 
 **Goal** — Preserve the three classroom activities and their saved history while making pupil access, assessment and a Supabase transition independently testable. Keep the current Next.js application and incrementally replace the parts that need work.
 
@@ -18,7 +18,7 @@ Read the [architecture](architecture.md) first. Use the check IDs in the [verifi
 | R4 | R0 for rehearsal, R1–R3 for live transition | Verified Supabase migration with a recovery path |
 | R5 | R4 acceptance for each migrated component | Retired dependencies and a repeatable release process |
 
-Next up is **R2.1**. If a deployment is still accessible, prioritize the framework patch and restrict access to affected features while the remaining fixes are prepared. Rehearse data movement on synthetic records alongside the application changes. Keep the production switch separate from the grading change.
+Next up is **R3.1**. If a deployment is still accessible, prioritize the framework patch and restrict access to affected features while the remaining fixes are prepared. Rehearse data movement on synthetic records alongside the application changes. Keep the production switch separate from the grading change.
 
 ## R0 · Set up development on Supabase
 
@@ -48,12 +48,12 @@ Next up is **R2.1**. If a deployment is still accessible, prioritize the framewo
 
 ## R2 · Move assessment to the server
 
-- [ ] **R2.1** Implement the [activity contracts](activity-contracts.md) for Fill Words first. It needs no media uploads. Add a legacy reader, a pupil-safe prompt, an answer parser, a scorer and a saved-review fixture.
-- [ ] **R2.2** Apply the pattern to Name Items and Sort Items. Give each item a stable ID. Validate author input and submitted answers for the specific format. Keep samples, previews and practice free of progress writes.
-- [ ] **R2.3** Switch scored submissions to answers only. Recheck eligibility and content revision when saving. Preserve original results for historical records. Inventory duplicate pupil/activity pairs, resolve them under an explicit retention decision and then enforce the single-result rule in the database.
-- [ ] **R2.4** Make duplicate submissions return the original result or a clear conflict. Distinguish a failed save from a successful result in the player. Keep legacy review available through the transition.
+- [x] **R2.1** Implement the [activity contracts](activity-contracts.md) for Fill Words first. It needs no media uploads. Add a legacy reader, a pupil-safe prompt, an answer parser, a scorer and a saved-review fixture.
+- [x] **R2.2** Apply the pattern to Name Items and Sort Items. Give each item a stable ID. Validate author input and submitted answers for the specific format. Keep samples, previews and practice free of progress writes.
+- [x] **R2.3** Switch scored submissions to answers only. Recheck eligibility and content revision when saving. Preserve original results for historical records. Inventory duplicate pupil/activity pairs, resolve them under an explicit retention decision and then enforce the single-result rule in the database.
+- [x] **R2.4** Make duplicate submissions return the original result or a clear conflict. Distinguish a failed save from a successful result in the player. Keep legacy review available through the transition.
 
-**Exit** — V5–V7 pass for every template. Concurrent submissions create one saved result. Existing reviews remain readable without recomputing grades.
+**Exit verified locally** — [V5–V7 evidence](verification.md#r2-evidence) covers all three templates, concurrent retries, rollback and historical review. The disposable target had zero duplicate pairs. A separate synthetic duplicate blocked migration with both records intact. Existing installations still require their own [inventory and retention decision](supabase-migration.md#assessment-upgrade).
 
 ## R3 · Repair reporting and classroom usability
 
@@ -85,7 +85,7 @@ Next up is **R2.1**. If a deployment is still accessible, prioritize the framewo
 | --- | --- | --- |
 | Demonstrator permissions | Selected 20 December 2026 for V1–V2. Allow template browsing and samples only to keep pupil records and authoring restricted. | R1.1 |
 | Access to withdrawn activities | Selected 20 December 2026 for V3. Disable attempts and keep owner-only review so withdrawal preserves saved work. | R1.2 |
-| Saved attempt policy | Keep one scored result per pupil and activity. Allow unlimited unsaved practice. Preserve disputed duplicates for review. | R2.3 |
+| Saved attempt policy | Selected 20 December 2026 for V5–V7. Keep the first scored result per pupil and activity to make retries safe. Allow unlimited unsaved practice. Stop on historical duplicates pending an explicit owner decision. | R2.3 |
 | Historical import | Preserve any existing records, accounts and files pending an inventory. A fresh installation can start with empty application tables and bundled templates. | R4.1 |
 
 Record the selected option, rationale, impacted tests and date here when a decision is made. Class enrolment, assignments, new templates, parent accounts and teacher reporting are separate product work.

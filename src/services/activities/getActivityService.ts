@@ -1,3 +1,4 @@
+import { readExercise, pupilPrompt } from "../assessment/contracts";
 import { eligibleActivity } from "./eligibility";
 import type { Actor } from "@/lib/utils/userPermissionCheck";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +15,8 @@ export default async function getActivityService(data: {
         : {}),
     },
     select: {
+      activityID: true,
+      revision: true,
       title: true,
       instructions: true,
       activityData: true,
@@ -28,5 +31,15 @@ export default async function getActivityService(data: {
   });
 
   if (!activity) return { status: false, data: "Activity unavailable" };
-  return { status: true, data: activity };
+  const exercise = readExercise(activity.templateCode, activity.activityData);
+  if (!exercise) return { status: false, data: "Invalid activity" };
+  const scored = data.userPermissions.userType === "STUDENT" && activity.isScored;
+  return {
+    status: true,
+    data: {
+      ...activity,
+      activityData: scored ? pupilPrompt(exercise.prompt) : exercise.prompt,
+      ...(scored ? {} : { practiceKey: exercise.key }),
+    },
+  };
 }

@@ -26,3 +26,11 @@ export function lessonRefs(value: unknown): string[] {
   if (value && typeof value === "object") return Object.values(value).flatMap(lessonRefs);
   return [];
 }
+
+export function validImage(image: string) {
+  return (
+    Boolean(mediaKey(image, "lesson")) ||
+    /^\/templates\/3-NameItems-tmpl\/(cat|dog)\.jpg$/.test(image) ||
+    image === "/templates/1-SortItems-tmpl/imageItem.jpg"
+  );
+}

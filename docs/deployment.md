@@ -2,7 +2,7 @@
 
 Deploy one Next.js application per school. It serves pupils, teachers, administrators and demonstrators, including API routes and server actions. Choose a Docker host, a container platform or a Node.js 24 host with full Next.js support. A static file host cannot run these server operations. Supabase Cloud provides Auth, PostgreSQL and Storage separately. The application container holds no persistent classroom records.
 
-Use synthetic records for evaluation. Server grading, progress fixes and live migration checks remain open in the [refactor plan](refactor-plan.md). For development and disposable fixtures use [development setup](development.md).
+Use synthetic records for evaluation. Progress fixes and live migration checks remain open in the [refactor plan](refactor-plan.md). For development and disposable fixtures use [development setup](development.md).
 
 ## Prepare the school's Supabase project
 
@@ -51,6 +51,8 @@ On a container platform, build the [Dockerfile](../Dockerfile) with the public a
 Use the pinned pnpm version from [development setup](development.md). Install with `pnpm install --frozen-lockfile` including development dependencies. Run `pnpm run build` with the public settings and leave `EDUPLAY_STANDALONE` unset. Provide network access for package downloads, Prisma engines and Google Fonts. Run `pnpm start` from the project root with runtime settings or use the platform's Next.js launcher. Retain public assets and the traced template metadata. Verify that the platform supports Prisma, Sharp, server actions and the upload size.
 
 ## Migrations and first sign-in
+
+Before deploying R2 over existing work, pause old writers and complete the [assessment upgrade checks](supabase-migration.md#assessment-upgrade). Keep the app and schema versions together. Older builds cannot read the new exercises or snapshots.
 
 Use a trusted release job with the same revision, Node.js 24 and the pinned pnpm. Install from the frozen lockfile. Run these commands once per release with only the migration job's database connection. Confirm the target privately first.
 

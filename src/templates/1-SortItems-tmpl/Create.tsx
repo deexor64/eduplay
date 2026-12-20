@@ -1,25 +1,25 @@
-"use client"
+"use client";
 
 import { useEffect, useState } from "react";
-import generateHash  from "@/lib/utils/generateHash";
+import generateHash from "@/lib/utils/generateHash";
 import { CreateActivityProps } from "@/components/templates/CreateActivityLayout";
 
 export type BasketItemType = {
-  basket: string,
-  type: "text" | "image",
-  value: string,
-  label?: string,
-}
+  basket: string;
+  type: "text" | "image";
+  value: string;
+  label?: string;
+};
 
 export type Basket = {
-  basket: string,
-  items: Array<BasketItemType>,
-}
+  basket: string;
+  items: Array<BasketItemType>;
+};
 
 export type ActivityDataType = {
-  box: Array<BasketItemType>,
-  baskets: Array<Basket>,
-}
+  box: Array<BasketItemType>;
+  baskets: Array<Basket>;
+};
 
 /*
 Activity output example
@@ -44,19 +44,13 @@ Activity output example
 }
 */
 
-
 export default function SortItems(props: CreateActivityProps) {
-
   const { setMediaFiles, setActivityValidation, setActivityFinalizer } = props;
 
   // Central state for all activity data
   const [basketData, setBasketData] = useState<ActivityDataType>({
-    box: [
-      { basket: "", type: "text", value: "" }
-    ],
-    baskets: [
-      { basket: "", items: [] }
-    ],
+    box: [{ basket: "", type: "text", value: "" }],
+    baskets: [{ basket: "", items: [] }],
   });
 
   // For previewing images by file hash
@@ -64,7 +58,14 @@ export default function SortItems(props: CreateActivityProps) {
 
   // Validation effect
   useEffect(() => {
-
+    const titles = basketData.baskets.map((item) => item.basket.trim().toLowerCase());
+    if (!basketData.box.length || !titles.length || new Set(titles).size !== titles.length) {
+      setActivityValidation({
+        status: false,
+        message: "Add items and give each basket a different title.",
+      });
+      return;
+    }
     // All baskets must have a non-empty title
     for (let basket of basketData.baskets) {
       if (!basket.basket.trim()) {
@@ -106,9 +107,9 @@ export default function SortItems(props: CreateActivityProps) {
 
   // Add a new basket
   function addBasket() {
-    setBasketData(prev => ({
+    setBasketData((prev) => ({
       ...prev,
-      baskets: prev.baskets.concat({ basket: "", items: [] })
+      baskets: prev.baskets.concat({ basket: "", items: [] }),
     }));
   }
 
@@ -119,37 +120,37 @@ export default function SortItems(props: CreateActivityProps) {
       type === "text"
         ? { basket: basketName, type: "text", value: "" }
         : { basket: basketName, type: "image", value: "", label: "" };
-    setBasketData(prev => ({
+    setBasketData((prev) => ({
       ...prev,
-      box: prev.box.concat(newItem)
+      box: prev.box.concat(newItem),
     }));
   }
 
   // Delete a basket and all its items
   function deleteBasket(index: number) {
     const basketName = basketData.baskets[index]?.basket;
-    setBasketData(prev => ({
+    setBasketData((prev) => ({
       baskets: prev.baskets.filter((_, i) => i !== index),
-      box: prev.box.filter(item => item.basket !== basketName)
+      box: prev.box.filter((item) => item.basket !== basketName),
     }));
   }
 
   // Delete an item from box
   function deleteItem(itemIndex: number): void {
-    setBasketData(prev => ({
+    setBasketData((prev) => ({
       ...prev,
-      box: prev.box.filter((_, i) => i !== itemIndex)
+      box: prev.box.filter((_, i) => i !== itemIndex),
     }));
   }
 
   // Change basket title and update all items referencing it
   function handleTitleChange(basketIndex: number, newTitle: string): void {
     const oldTitle = basketData.baskets[basketIndex]?.basket;
-    setBasketData(prev => {
+    setBasketData((prev) => {
       const newBaskets = prev.baskets.slice();
       newBaskets[basketIndex] = { ...newBaskets[basketIndex], basket: newTitle };
-      const newBox = prev.box.map(item =>
-        item.basket === oldTitle ? { ...item, basket: newTitle } : item
+      const newBox = prev.box.map((item) =>
+        item.basket === oldTitle ? { ...item, basket: newTitle } : item,
       );
       return { baskets: newBaskets, box: newBox };
     });
@@ -157,7 +158,7 @@ export default function SortItems(props: CreateActivityProps) {
 
   // Change item value
   function handleItemChange(itemIndex: number, value: string): void {
-    setBasketData(prev => {
+    setBasketData((prev) => {
       const newBox = prev.box.slice();
       newBox[itemIndex] = { ...newBox[itemIndex], value };
       return { ...prev, box: newBox };
@@ -166,7 +167,7 @@ export default function SortItems(props: CreateActivityProps) {
 
   // Change item label
   function handleLabelChange(itemIndex: number, label: string): void {
-    setBasketData(prev => {
+    setBasketData((prev) => {
       const newBox = prev.box.slice();
       newBox[itemIndex] = { ...newBox[itemIndex], label };
       return { ...prev, box: newBox };
@@ -175,7 +176,7 @@ export default function SortItems(props: CreateActivityProps) {
 
   // Change item basket (for moving item to another basket)
   function handleItemBasketChange(itemIndex: number, newBasket: string): void {
-    setBasketData(prev => {
+    setBasketData((prev) => {
       const newBox = prev.box.slice();
       newBox[itemIndex] = { ...newBox[itemIndex], basket: newBasket };
       return { ...prev, box: newBox };
@@ -186,17 +187,17 @@ export default function SortItems(props: CreateActivityProps) {
   async function handleFileChange(itemIndex: number, file: File | null): Promise<void> {
     if (file) {
       const fileHash = await generateHash(file.name);
-      setMediaFiles(prev => {
+      setMediaFiles((prev) => {
         const newMap = new Map(prev);
         newMap.set(fileHash, file);
         return newMap;
       });
-      setItemImages(prev => {
+      setItemImages((prev) => {
         const newMap = new Map(prev);
         newMap.set(fileHash, file);
         return newMap;
       });
-      setBasketData(prev => {
+      setBasketData((prev) => {
         const newBox = prev.box.slice();
         newBox[itemIndex] = { ...newBox[itemIndex], value: fileHash };
         return { ...prev, box: newBox };

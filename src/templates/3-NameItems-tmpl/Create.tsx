@@ -1,18 +1,18 @@
-"use client"
+"use client";
 
 import { useEffect, useState } from "react";
 import generateHash from "@/lib/utils/generateHash";
 import { CreateActivityProps } from "@/components/templates/CreateActivityLayout";
 
 export type ItemType = {
-  image: string,
-  name: string,
-}
+  image: string;
+  name: string;
+};
 
 export type ActivityDataType = {
-  items: Array<ItemType>,
-  showAnswerList: boolean,
-}
+  items: Array<ItemType>;
+  showAnswerList: boolean;
+};
 
 /*
 Activity output example
@@ -40,6 +40,10 @@ export default function NameItems(props: CreateActivityProps) {
 
   // Validation effect
   useEffect(() => {
+    if (!activityData.items.length) {
+      setActivityValidation({ status: false, message: "Add at least one picture." });
+      return;
+    }
     // Each item must have both an image and name
     for (let item of activityData.items) {
       if (!item.image.trim()) {
@@ -74,17 +78,17 @@ export default function NameItems(props: CreateActivityProps) {
 
   // Add new item
   function addItem() {
-    setActivityData(prev => ({
+    setActivityData((prev) => ({
       ...prev,
-      items: [...prev.items, { image: "", name: "" }]
+      items: [...prev.items, { image: "", name: "" }],
     }));
   }
 
   // Delete an item
   function deleteItem(index: number) {
-    setActivityData(prev => ({
+    setActivityData((prev) => ({
       ...prev,
-      items: prev.items.filter((_, i) => i !== index)
+      items: prev.items.filter((_, i) => i !== index),
     }));
   }
 
@@ -94,21 +98,21 @@ export default function NameItems(props: CreateActivityProps) {
       const fileHash = await generateHash(file.name);
 
       // Add to parent state for final upload
-      setMediaFiles(prev => {
+      setMediaFiles((prev) => {
         const newMap = new Map(prev);
         newMap.set(fileHash, file);
         return newMap;
       });
 
       // Add to local state for preview
-      setItemImages(prev => {
+      setItemImages((prev) => {
         const newMap = new Map(prev);
         newMap.set(fileHash, file);
         return newMap;
       });
 
       // Update item data with file hash
-      setActivityData(prev => {
+      setActivityData((prev) => {
         const newItems = [...prev.items];
         newItems[index] = { ...newItems[index], image: fileHash };
         return { ...prev, items: newItems };
@@ -118,7 +122,7 @@ export default function NameItems(props: CreateActivityProps) {
 
   // Handle name change for an item
   function handleNameChange(index: number, name: string) {
-    setActivityData(prev => {
+    setActivityData((prev) => {
       const newItems = [...prev.items];
       newItems[index] = { ...newItems[index], name: name };
       return { ...prev, items: newItems };
@@ -136,10 +140,12 @@ export default function NameItems(props: CreateActivityProps) {
             type="checkbox"
             id="show-answers"
             checked={activityData.showAnswerList}
-            onChange={(e) => setActivityData(prev => ({
-              ...prev,
-              showAnswerList: e.target.checked
-            }))}
+            onChange={(e) =>
+              setActivityData((prev) => ({
+                ...prev,
+                showAnswerList: e.target.checked,
+              }))
+            }
             className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
           />
           <label htmlFor="show-answers" className="text-gray-700 font-medium">
@@ -183,7 +189,7 @@ export default function NameItems(props: CreateActivityProps) {
                     />
                     <button
                       onClick={() => {
-                        setActivityData(prev => {
+                        setActivityData((prev) => {
                           const newItems = [...prev.items];
                           newItems[index] = { ...newItems[index], image: "" };
                           return { ...prev, items: newItems };

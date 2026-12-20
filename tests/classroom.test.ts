@@ -65,7 +65,9 @@ for (const { template, answers } of fixtures) {
       return { sampleActivity };
     });
     const result = await sample({ templateCode });
-    assert.deepEqual(result, { status: true, data: { sampleActivity } });
+    assert.ok(result.status);
+    assert.equal(result.data.sampleActivity.isScored, false);
+    assert.ok(result.data.sampleActivity.practiceKey.length);
     assert.equal(result.data.sampleActivity.templateCode, templateCode);
   });
 
@@ -74,8 +76,14 @@ for (const { template, answers } of fixtures) {
     const activity = { templateCode: template.templateCode, title: "Fixture" };
     stub(t, prisma.progress, "findUnique", () => ({ ...score, activity, data: answers }));
     const result = await review({ progressID: "fixture-review", userPermissions });
-    assert.deepEqual(result.data.score, score);
-    assert.deepEqual(result.data.activity, { ...activity, activityData: answers });
+    assert.ok(result.status && "activity" in result.data);
+    assert.deepEqual(result.data.score, { baseScore: 50, maxScore: 100, summary: score.summery });
+    assert.equal(result.data.legacy, true);
+    assert.equal(result.data.activity.templateCode, template.templateCode);
+    const values = result.data.answers.map((entry) => entry.value);
+    if ("used" in answers) assert.deepEqual(values, answers.used);
+    else if ("answers" in answers) assert.deepEqual(values, answers.answers);
+    else assert.deepEqual(values, ["t1", "t1", "t2", "t2"]);
   });
 }
 
@@ -131,4 +139,19 @@ test("V9 recent work uses submission time", { todo: "R3.2" }, async (t) => {
   stub(t, prisma.progress, "findMany", () => [attempt("A", 1, 3), attempt("B", 2, 0)]);
   const { data } = await progress({ userPermissions });
   assert.equal(data.recent[0].title, "B");
+});
+
+test("unrecoverable reviews still show the original grade without invented answers", async (t) => {
+  stub(t, prisma.progress, "findUnique", () => ({
+    schemaVersion: 99,
+    activity: { templateCode: fill.templateCode },
+    data: {},
+    baseScore: 13,
+    maxScore: 20,
+    summery: "Recorded",
+  }));
+  const result = await review({ progressID: "unavailable", userPermissions });
+  assert.ok(result.status);
+  assert.deepEqual(result.data.score, { baseScore: 13, maxScore: 20, summary: "Recorded" });
+  assert.ok(!("activity" in result.data));
 });

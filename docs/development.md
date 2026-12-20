@@ -39,7 +39,7 @@ pnpm run setup:dev --project=YOUR_PROJECT_REF
 pnpm run seed:dev --project=YOUR_PROJECT_REF
 ```
 
-Fresh projects use the single [initial migration](../prisma/migrations/0_init/migration.sql). Read [development baseline reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) before using the setup on a pre-R1 schema. The setup validates the project reference against both URLs, checks for unrelated identities and buckets, applies checked-in Prisma migrations with `migrate deploy`, then runs the seed. It requires a private `eduplay_dev` schema and rejects production mode. No database reset is involved. If setup stops, inspect the reported stage and correct the configuration or fixture mismatch. Running it again reuses matching identities without changing passwords or replacing existing templates.
+Fresh projects apply [0_init](../prisma/migrations/0_init/migration.sql) and [1_assessment](../prisma/migrations/1_assessment/migration.sql) in order. Check [duplicate progress pairs](supabase-migration.md#assessment-upgrade) before upgrading existing data. Read [development baseline reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) before using the setup on a pre-R1 schema. The setup validates the project reference against both URLs, checks for unrelated identities and buckets, applies checked-in Prisma migrations with `migrate deploy`, then runs the seed. It requires a private `eduplay_dev` schema and rejects production mode. No database reset is involved. If setup stops, inspect the reported stage and correct the configuration or fixture mismatch. Running it again reuses matching identities without changing passwords or replacing existing templates.
 
 ## Expected development state
 
@@ -70,3 +70,8 @@ Use a disposable Supabase CLI stack with Docker for [the local checks](../tests/
 For [the login check](../tests/local-login.ts), use the disposable local stack above. Before adding non-seed records, supply a temporary `EDUPLAY_DEMO_PASSWORD` to `pnpm run seed:dev --project=local` to add both optional demo profiles. Keep the same temporary value available to the browser test only. Omit it from the app and build environments. A previously seeded password stays unchanged.
 
 Use `pnpm exec playwright-core install chromium` or set `BROWSER_TEST_PATH` to a compatible Chromium executable. With the local production server running on port 3711, run `pnpm run test:login` in the test shell. It uses the real login form with a failed attempt, pupil sign-in, reload, logout and teacher sign-in. It also simulates a denied session and a temporary service outage. It restricts browser requests to the local app and Supabase API. Run `pnpm run test:local` after the login check. Neither suite requires browser access to a server key.
+
+
+### Browser assessment regression
+
+With the same disposable demo profiles, local settings and Chromium as the login check, run `pnpm exec tsx tests/local-assessment.ts` from the repository root while the local build is serving port 3711. Run it separately from `pnpm run test:local`, which temporarily changes sample metadata. Both suites create synthetic records. The [browser suite](../tests/local-assessment.ts) exercises all three players and intercepts a failed save. The [HTTP suite](../tests/local-supabase.ts) checks transaction rollback and simultaneous submissions. Stop the test server and local stack afterward.

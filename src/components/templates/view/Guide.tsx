@@ -1,20 +1,18 @@
 import React, { useEffect, useState } from "react";
 
 type GuideProps = {
-  showGuide: boolean,
-  setShowGuide: React.Dispatch<React.SetStateAction<boolean>>,
+  showGuide: boolean;
+  setShowGuide: React.Dispatch<React.SetStateAction<boolean>>;
   resultData: {
     score: {
-        baseScore: number;
-        maxScore: number;
-        summery: string;
+      baseScore: number;
+      maxScore: number;
+      summary: string;
     };
-    data: any;
-  },
+  };
 };
 
 export default function Guide(props: GuideProps) {
-
   // Animate guide pop up
   const [animate, setAnimate] = useState(false);
   const [visible, setVisible] = useState(props.showGuide);
@@ -31,26 +29,32 @@ export default function Guide(props: GuideProps) {
     }
   }, [props.showGuide]);
 
-  const guideText = props.resultData.score.summery;
+  const guideText = props.resultData.score.summary;
 
   if (!visible) return null;
 
   return (
-
-    <div className="fixed inset-0 w-full h-full pointer-events-auto z-50" onClick={function() { props.setShowGuide(false) }}>
+    <div
+      className="fixed inset-0 w-full h-full pointer-events-auto z-50"
+      onClick={function () {
+        props.setShowGuide(false);
+      }}
+    >
       <div className="absolute top-2 bottom-7 right-8 flex flex-col items-end max-h-[100vh]">
-        
         {/* Guide box */}
-        <div className="bg-black/30 rounded-2xl shadow-2xl p-8 pr-10 flex flex-col items-end min-w-[400px] max-w-[500px] h-full w-full justify-end"
-          style={{backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)"}}
-          onClick={function(e) { e.stopPropagation() }}>
-
+        <div
+          className="bg-black/30 rounded-2xl shadow-2xl p-8 pr-10 flex flex-col items-end min-w-[400px] max-w-[500px] h-full w-full justify-end"
+          style={{ backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}
+          onClick={function (e) {
+            e.stopPropagation();
+          }}
+        >
           {/* Dialogue box */}
           <div className="flex-1 w-full bg-white/95 rounded-xl px-8 py-5 shadow-md text-[1.1rem] text-[#222] mb-6 overflow-y-auto flex items-start justify-start">
             {/* Dialogue will go here */}
             {guideText}
           </div>
-          
+
           {/* Guide character image */}
           <img
             src="/images/guide.png"
@@ -61,7 +65,6 @@ export default function Guide(props: GuideProps) {
             }
             style={{}}
           />
-
         </div>
       </div>
 
@@ -98,7 +101,6 @@ export default function Guide(props: GuideProps) {
           }
         }
       `}</style>
-
     </div>
   );
-} 
+}

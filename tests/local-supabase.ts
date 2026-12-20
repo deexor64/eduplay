@@ -1,3 +1,8 @@
+import type { Prisma } from "@prisma/client";
+import * as XLSX from "xlsx";
+import parseExcel from "@/lib/utils/parseExcel";
+import createProgressService from "@/services/progress/createProgressService";
+import userPermissionCheck from "@/lib/utils/userPermissionCheck";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -220,8 +225,11 @@ async function run() {
   function submit(activityID: string, expected: number) {
     return request(first.token, "progress", expected, {
       activityID,
-      score: { baseScore: 1, maxScore: 2, summery: "Fixture" },
-      data: { answers: [] },
+      revision: 1,
+      answers:
+        activityID === low
+          ? ["t1", "t2", "t1", "t2"].map((value, index) => ({ itemID: "i" + (index + 1), value }))
+          : [{ itemID: "i1", value: "green" }],
     });
   }
   await submit(high, 409);
@@ -272,6 +280,221 @@ async function run() {
   await markNotificationAsRead(notice.notificationID, first.token);
   assert.equal(await prisma.progress.count(), before + 2);
 
+  const fixtures = [
+    {
+      template: fill,
+      content: {
+        paragraph: "[[[fox]]] and [[[dog]]] met [[[fox]]] and [[[hen]]].",
+        options: ["fox", "dog", "hen", "cat"],
+        used: [],
+      },
+      values: [" FOX ", "dog", "fox", "cat"],
+    },
+    {
+      template: name,
+      content: {
+        items: ["green", "blue", "green", "red"].map((value) => ({
+          image: lesson.reference,
+          name: value,
+        })),
+        showAnswerList: false,
+      },
+      values: [" GREEN ", "blue", "green", "yellow"],
+    },
+    {
+      template: sort,
+      content: {
+        baskets: sort.sampleActivity.activityData.baskets,
+        box: [
+          ...sort.sampleActivity.activityData.box.slice(0, 3),
+          sort.sampleActivity.activityData.box[0],
+        ],
+      },
+      values: ["t1", "t1", "t2", "t2"],
+    },
+  ];
+
+  for (const { template, content, values } of fixtures) {
+    const { templateCode, title, instructions } = template.sampleActivity;
+    stage = "V5 " + templateCode;
+    const options = { grade: "2", isScored: true, difficulty: "EASY", subject: "COMMON" };
+    const form = {
+      templateCode,
+      title,
+      section: batch,
+      instructions,
+      activityData: content,
+      options,
+    };
+    await request(teacher.token, "activities", 400, {
+      ...form,
+      activityData: { paragraph: "No blanks", options: ["cat"] },
+    });
+    const practice = await request(teacher.token, "activities", 200, {
+      ...form,
+      options: { ...options, isScored: false },
+    });
+    await updateActivityStatus(practice.data, "PUBLISHED", admin.token);
+    const attempt = await request(teacher.token, "activities", 200, form);
+    const activityID = attempt.data;
+    const preview = await request(teacher.token, "activities/" + activityID + "?preview=true", 200);
+    assert.equal(preview.data.practiceKey.length, 4);
+    await updateActivityStatus(activityID, "PUBLISHED", admin.token);
+    const detail = await request(first.token, "activities/" + activityID, 200);
+    const { revision, activityData } = detail.data;
+    assert.equal(detail.data.practiceKey, undefined);
+    assert.doesNotMatch(
+      JSON.stringify(activityData),
+      /\[\[\[|"key"|"paragraph"|"basket"|"label"|"name":|green|lesson\//,
+    );
+    if (template === name) {
+      assert.deepEqual(activityData.options, []);
+      await request(first.token, "media?reference=picture/i1&record=" + activityID, 200);
+    }
+    const answers = values.map((value, index) => ({
+      itemID: (template === fill ? "b" : "i") + (index + 1),
+      value,
+    }));
+    const body = { revision, activityID, answers };
+    const send = (data: unknown, status: number) => request(first.token, "progress", status, data);
+    await send({ ...body, score: { baseScore: 100 } }, 400);
+    await send({ ...body, activityID: practice.data }, 409);
+    await send({ ...body, answers: answers.slice(1) }, 409);
+    await send({ ...body, answers: [answers[1], ...answers.slice(1)] }, 409);
+    await send(
+      { ...body, answers: [{ itemID: "extra", value: "test" }, ...answers.slice(1)] },
+      409,
+    );
+    await request(teacher.token, "progress", 401, body);
+    stage = "V6 " + templateCode;
+    const changed = await prisma.activity.update({
+      where: { activityID },
+      data: { instructions: "Read carefully" },
+    });
+    assert.equal(changed.revision, revision + 1);
+    await send(body, 409);
+    assert.equal(
+      await prisma.progress.count({ where: { progressOf: { in: [activityID, practice.data] } } }),
+      0,
+    );
+    body.revision = changed.revision;
+    // Force rollback after the real insert and before commit. The HTTP server
+    // runs in a separate process and sees only committed progress.
+    const actor = await userPermissionCheck(first.token, ["STUDENT"], []);
+    assert.ok(actor.status && actor.data.userType === "STUDENT");
+    const transaction = prisma.$transaction;
+    try {
+      Reflect.set(
+        prisma,
+        "$transaction",
+        (work: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+          transaction.bind(prisma)(async (tx) => {
+            await work(tx);
+            assert.equal(await tx.progress.count({ where: { progressOf: activityID } }), 1);
+            throw Error("Simulated write failure");
+          }),
+      );
+      await assert.rejects(
+        createProgressService({ ...body, userPermissions: actor.data }),
+        /Simulated write failure/,
+      );
+    } finally {
+      Reflect.set(prisma, "$transaction", transaction);
+    }
+    assert.equal(await prisma.progress.count({ where: { progressOf: activityID } }), 0);
+    const submissions = await Promise.all(Array.from({ length: 6 }, () => send(body, 200)));
+    const saved = submissions[0].data;
+    assert.equal(saved.score.baseScore, 75);
+    assert.equal(saved.score.maxScore, 100);
+    for (const result of submissions) assert.deepEqual(result.data, saved);
+    assert.deepEqual((await send({ ...body, answers: [...answers].reverse() }, 200)).data, saved);
+    await send(
+      {
+        ...body,
+        answers: [
+          { ...answers[0], value: template === sort ? "t2" : "changed" },
+          ...answers.slice(1),
+        ],
+      },
+      409,
+    );
+    assert.equal(await prisma.progress.count({ where: { progressOf: activityID } }), 1);
+    stage = "V7 " + templateCode;
+    const legacy = await prisma.activity.create({
+      data: {
+        title,
+        section: batch,
+        instructions,
+        activityData: content,
+        templateCode,
+        isScored: true,
+        createdBy: changed.createdBy,
+        status: "PUBLISHED",
+      },
+    });
+    const legacyData =
+      template === fill
+        ? { ...content, used: values }
+        : template === name
+          ? { ...content, answers: values }
+          : {
+              box: [],
+              baskets: sort.sampleActivity.activityData.baskets.map(({ basket }, index) => ({
+                basket,
+                items: sort.sampleActivity.activityData.box.slice(index * 2, index * 2 + 2),
+              })),
+            };
+    const old = await prisma.progress.create({
+      data: {
+        progressFor: review.progressFor,
+        progressOf: legacy.activityID,
+        baseScore: 17,
+        maxScore: 50,
+        summery: "Historical",
+        data: legacyData,
+      },
+    });
+    const original = await prisma.template.findUniqueOrThrow({ where: { templateCode } });
+    await prisma.template.update({
+      where: { templateCode },
+      data: { sampleActivity: { changed: true } },
+    });
+    try {
+      await prisma.activity.update({
+        where: { activityID },
+        data: { title: "Edited", activityData: {}, status: "UNPUBLISHED" },
+      });
+      const current = await request(first.token, "progress/" + saved.progressID, 200);
+      assert.deepEqual(current.data.answers, answers);
+      assert.deepEqual(current.data.score, saved.score);
+      assert.deepEqual(current.data.feedback, saved.feedback);
+      assert.equal(current.data.activity.title, title);
+      assert.equal(current.data.activity.revision, changed.revision);
+      if (template === name) {
+        await request(first.token, media + saved.progressID, 200);
+        await request(second.token, media + saved.progressID, 404);
+      }
+      const historical = await request(first.token, "progress/" + old.progressID, 200);
+      assert.deepEqual(historical.data.score, {
+        baseScore: 17,
+        maxScore: 50,
+        summary: "Historical",
+      });
+      assert.equal(historical.data.legacy, true);
+      assert.equal(historical.data.answers.length, 4);
+      await send({ ...body, activityID: legacy.activityID, revision: 1 }, 409);
+      assert.deepEqual(
+        await prisma.progress.findUnique({ where: { progressID: old.progressID } }),
+        old,
+      );
+    } finally {
+      await prisma.template.update({
+        where: { templateCode },
+        data: { sampleActivity: original.sampleActivity! },
+      });
+    }
+  }
+
   stage = "V4 registration retry";
   const row = {
     firstName: "Test",
@@ -302,10 +525,32 @@ async function run() {
   assert.doesNotMatch(result.data, /password|token|https?:|@/i);
   assert.ok((await registerService([row])).status);
   assert.equal(await prisma.user.count({ where: { authId: orphan[0].id } }), 1);
+  stage = "V4 Excel import";
+  const records = ["a", "b"].map((prefix) => ({
+    ...row,
+    grade: "2",
+    indexNumber: prefix + batch,
+    email: prefix + row.email,
+  }));
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(records), "Pupils");
+  const workbookBytes = XLSX.write(book, { type: "array", bookType: "xlsx" });
+  const rows = await parseExcel(new File([workbookBytes], "synthetic.xlsx"));
+  assert.deepEqual(rows, records);
+  const register = "register?userRegisterType=STUDENT";
+  await request(admin.token, register, 401, [rows[0], rows[0]]);
+  const imported = await request(admin.token, register, 200, rows);
+  assert.doesNotMatch(imported.data, /password|token|https?:|@/i);
+  assert.equal(
+    await prisma.student.count({
+      where: { indexNumber: { in: records.map((record) => record.indexNumber) } },
+    }),
+    2,
+  );
   stage = "V2 logout";
   await second.client.auth.signOut({ scope: "local" });
   await request(second.token, "session", 401);
-  console.log("V1–V4 local service and HTTP scenarios passed.");
+  console.log("V1–V7 local service and HTTP scenarios passed.");
 }
 
 run()

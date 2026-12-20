@@ -16,7 +16,13 @@ export default function PrivateImage({ src, photo, alt, ...props }: Props) {
   const localPreview = photo && /^data:image\/(png|jpeg|webp);base64,/.test(src);
 
   useEffect(() => {
-    if (typeof src !== "string" || !src.startsWith(photo ? "profile/" : "lesson/")) return;
+    if (
+      typeof src !== "string" ||
+      !(photo
+        ? src.startsWith("profile/")
+        : src.startsWith("lesson/") || src.startsWith("picture/"))
+    )
+      return;
     let url: string | undefined;
     const controller = new AbortController();
     async function load() {

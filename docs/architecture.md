@@ -1,6 +1,6 @@
 # EduPlay architecture
 
-This page describes the application with R1.5 packaging. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
+This page describes the application through R2. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
 
 ## Deployment boundary
 
@@ -56,7 +56,7 @@ The [Prisma schema](../prisma/schema.prisma) defines eight application models.
 | `Teacher.teacherID` → `Activity.createdBy` | Records the author. The staff library is shared. |
 | `Template.templateCode` → `Activity.templateCode` | Connects stored activity JSON to a specific editor and player. |
 | `Student.studentID` → `Progress.progressFor` | Identifies the pupil who submitted work. |
-| `Activity.activityID` → `Progress.progressOf` | Identifies the activity. The current schema allows multiple rows for a pupil and activity pair. |
+| `Activity.activityID` → `Progress.progressOf` | Identifies the activity. A composite unique index permits one result per pupil and activity. |
 | `Notification` → `NotificationRead` ← `User` | A unique message and user pair records a read receipt. A notification can target a pupil, staff member or group. |
 
 Activity status changes preserve the row. The [scheduled cleanup handler](../src/app/api/crons/cleanup/route.ts) currently returns success without deleting records. Retention rules and dependencies need review before enabling deletion.
@@ -66,10 +66,12 @@ Activity status changes preserve the row. The [scheduled cleanup handler](../src
 1. [Template synchronization](../src/actions/templates/syncTemplates.ts) scans template directories and inserts missing metadata. Existing rows are skipped. Changing a sample in source leaves the stored copy unchanged.
 2. [CreateActivityLayout](../src/components/templates/CreateActivityLayout.tsx) loads the editor by template code. The editor validates its fields, stages files and replaces temporary references after upload. The service saves the resulting JSON in `Activity.activityData`.
 3. [ViewActivityLayout](../src/components/templates/ViewActivityLayout.tsx) loads the player in `SAMPLE`, `PREVIEW`, `VIEW` or `PROGRESS` mode. Only scored pupil sessions attempt a progress write.
-4. Today, the player calculates the score. The [progress service](../src/services/progress/createProgressService.ts) stores it with the answer state. Review combines that state with current activity metadata. See [activity contracts](activity-contracts.md) for the planned separation.
+4. The [template contracts](../src/services/assessment/contracts.ts) convert editor data and unversioned records into a prompt and a separate answer key. Practice, preview and sample checks use the local key. Scored pupil reads omit it and replace image paths with item references.
+5. The [progress service](../src/services/progress/createProgressService.ts) locks the activity against edits and the pupil against concurrent attempts. It checks the current account, grade, publication, scored mode, revision and complete answer set before grading. The [assessment migration](../prisma/migrations/1_assessment/migration.sql) advances the revision on content changes. Publication changes alone do not advance it.
+6. The service stores the original metadata, prompt, responses and feedback with the grade. Identical retries return that result. Reviews use the [saved snapshot or legacy reader](../src/services/assessment/review.ts). See [activity contracts](activity-contracts.md) for the data formats and fallback behavior.
 
 ## Private media
 
 [Uploads](../src/app/api/media/route.ts) use raw image bodies. Active pupils and staff authors can upload their own photos. Only authors can upload lesson media. [Validation](../src/validators/media/image.ts) caps the stream at 5 MiB, checks the declared type against the decoder, limits pixels and re-encodes static JPEG, PNG and WebP files without their original metadata.
 
-Records store a category, Auth ID and random object filename. [PrivateImage](../src/components/shared/PrivateImage.tsx) fetches bytes with a bearer token and revokes the temporary browser URL when done. [Read checks](../src/services/media/access.ts) require the current owner's saved photo or a lesson reference on an authorized activity. Saved-review media must also occur in the source lesson because pupils supply their own answer JSON. Bundled artwork remains local. Legacy remote URLs are preserved in the database and need the [R4 media migration](supabase-migration.md) before display.
+Records store a category, Auth ID and random object filename. [PrivateImage](../src/components/shared/PrivateImage.tsx) fetches bytes with a bearer token and revokes the temporary browser URL when done. [Read checks](../src/services/media/access.ts) require the current owner's saved photo or a lesson reference on an authorized activity. Scored picture requests resolve the item against the eligible lesson. Version 1 reviews authorize only image fields in the owner’s server-written snapshot. Unversioned JSON came from pupils, so those reviews still require a matching source lesson reference. Bundled artwork remains local. Legacy remote URLs are preserved in the database and need the [R4 media migration](supabase-migration.md) before display.

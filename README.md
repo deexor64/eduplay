@@ -58,8 +58,10 @@ Teachers can search by title or section and filter by subject, grade, difficulty
 | --- | --- | --- |
 | Template sample or teacher preview | Try the exercise and check answers | None |
 | Pupil practice | Check answers, reset and try again | None |
-| Scored activity | Submit answers and see a result | Intended to save one result per pupil and activity |
+| Scored activity | Submit answers and see a result | One server-verified result per pupil and activity |
 | Review | Reopen the saved answers and score | Preserves the original record |
+
+For scored work, complete every item before submitting. EduPlay ignores capitalization and spaces at the ends of typed answers. If a save cannot be confirmed, leave the activity open and submit the same answers again. If the activity changed, reopen it to see the new version. A saved result opens read-only. Older work keeps its original grade even when the activity details are unavailable.
 
 The pupil dashboard summarizes completed scored activities, average score, strongest subject, subject breakdown, recent work and achievements. Practice sessions do not count toward these totals. Notifications can target individuals or a group, with read status tracked per account.
 
@@ -67,7 +69,7 @@ The pupil dashboard summarizes completed scored activities, average score, stron
 
 EduPlay organizes individual activities by grade, subject and section. Class enrolment, assigned sequences of lessons, a teacher gradebook and parent accounts are outside the current feature set. The **Games** button links to a separately configured destination.
 
-**Readiness for school use.** Supabase sign-in and private media are integrated. Scores are still calculated in the browser, and known progress-reporting issues remain. Use synthetic records until the [refactor plan](docs/refactor-plan.md) and migration checks are complete.
+**Readiness for school use.** Supabase sign-in and private media are integrated. The server checks scored answers. Known progress-reporting issues remain. Use synthetic records until the [refactor plan](docs/refactor-plan.md) and migration checks are complete.
 
 ## Inside the project
 

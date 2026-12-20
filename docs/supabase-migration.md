@@ -27,13 +27,21 @@ See the official [Prisma connection guide](https://supabase.com/docs/guides/data
 
 ## R0 development baseline reconciliation
 
-New projects deploy [0_init](../prisma/migrations/0_init/migration.sql). Do not deploy that SQL over an existing schema. The original six migrations remain in Git at revision `d15b024`. For the confirmed development project the following one-time process is complete.
+New projects start with [0_init](../prisma/migrations/0_init/migration.sql) and then apply subsequent migrations. Do not deploy that SQL over an existing schema. The original six migrations remain in Git at revision `d15b024`. For the confirmed development project the following one-time process is complete.
 
 1. Verify all six original checksums and compare the live schema to the R0 Prisma model. Confirm the private schema, six matching fixture identities, RLS and absence of lessons or attempts.
 2. Apply the transactional [R0 fixture bridge](../prisma/upgrade-r0-dev.sql) with Prisma db execute. It adds only the nullable unique Auth UUID and fills it for exact fixture matches. Any mismatch aborts the transaction.
-3. Require an empty Prisma migrate diff against the current model. Run `pnpm exec prisma migrate resolve --applied 0_init` and `pnpm exec prisma migrate status`. Preserve the six old history rows alongside the new baseline. Never reset a cloud project. If interrupted after step 2, verify the model and mappings before resuming at step 3.
+3. Require an empty Prisma migrate diff against the R1 baseline model. Run `pnpm exec prisma migrate resolve --applied 0_init` and `pnpm exec prisma migrate status`. Preserve the six old history rows alongside the new baseline. Never reset a cloud project. If interrupted after step 2, verify the model and mappings before resuming at step 3.
 
 This bridge is specific to R0 synthetic fixtures. A historical installation needs its own inventory and reviewed mapping.
+
+## Assessment upgrade
+
+Before [1_assessment](../prisma/migrations/1_assessment/migration.sql), pause writers, verify the backup and run the read-only [pair inventory](../prisma/inventory-progress.sql) with the search path set to the intended private schema. Record only the aggregate counts. Check historical imports before loading them into a constrained target.
+
+If any duplicate pair exists, stop. Preserve every ID, timestamp, answer and grade. Obtain an explicit retention decision from the data owner and review a separate reconciliation plan before making any change. No default winner is selected. The migration repeats the check under lock and rolls back on duplicates. If a deployment attempt fails, review Prisma migration status and the actual schema before retrying.
+
+With zero duplicate pairs the migration adds the unique index, activity revision trigger and nullable progress schema version. Existing progress keeps its original JSON and a null version. Verify V1–V7 with a compatible build before resuming writes. Keep the reader for version 1 if the writer is disabled.
 
 ## Stage A · PostgreSQL
 

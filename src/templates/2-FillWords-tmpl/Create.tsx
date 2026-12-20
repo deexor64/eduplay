@@ -1,13 +1,14 @@
-"use client"
+"use client";
 
+import { fillWords } from "@/services/assessment/fillWords";
 import { useEffect, useState } from "react";
 import { CreateActivityProps } from "@/components/templates/CreateActivityLayout";
 
 export type ActivityDataType = {
-  paragraph: string,
-  options: Array<string>,
-  used: Array<string>,
-}
+  paragraph: string;
+  options: Array<string>;
+  used: Array<string>;
+};
 
 /*
 Activity output example
@@ -20,7 +21,6 @@ Activity output example
 */
 
 export default function FillWords(props: CreateActivityProps) {
-
   const { setActivityValidation, setActivityFinalizer } = props;
 
   // Central state for all activity data
@@ -44,9 +44,11 @@ export default function FillWords(props: CreateActivityProps) {
       return;
     }
 
-    // Must have at least one word option
-    if (activityData.options.length === 0) {
-      setActivityValidation({ status: false, message: "You must add at least one word option." });
+    if (!fillWords.safeParse(activityData).success) {
+      setActivityValidation({
+        status: false,
+        message: "Add at least one complete [[[word]]] blank and include each word in the options.",
+      });
       return;
     }
 
@@ -70,15 +72,15 @@ export default function FillWords(props: CreateActivityProps) {
     const afterCursor = activityData.paragraph.slice(cursorPosition);
     const newParagraph = beforeCursor + `[[[${wordInput.trim()}]]]` + afterCursor;
 
-    setActivityData(prev => {
+    setActivityData((prev) => {
       // Add to options if not already present
       const wordExists = prev.options.includes(wordInput.trim());
       const newOptions = wordExists ? prev.options : [...prev.options, wordInput.trim()];
-      
+
       return {
         ...prev,
         paragraph: newParagraph,
-        options: newOptions
+        options: newOptions,
       };
     });
 
@@ -88,37 +90,39 @@ export default function FillWords(props: CreateActivityProps) {
   // Remove a word from paragraph
   function removeWordFromParagraph(word: string) {
     const newParagraph = activityData.paragraph.replace(`[[[${word}]]]`, word);
-    setActivityData(prev => ({
+    setActivityData((prev) => ({
       ...prev,
       paragraph: newParagraph,
-      options: prev.options.filter(option => option !== word)
+      options: newParagraph.includes(`[[[${word}]]]`)
+        ? prev.options
+        : prev.options.filter((option) => option !== word),
     }));
   }
 
   // Handle paragraph text change
   function handleParagraphChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     const newParagraph = e.target.value;
-    
-    setActivityData(prev => {
+
+    setActivityData((prev) => {
       // Extract new words from brackets
       const newWords: string[] = [];
       const regex = /\[\[\[([^\]]+)\]\]\]/g;
       let match;
-      
+
       while ((match = regex.exec(newParagraph)) !== null) {
         const word = match[1];
         if (!prev.options.includes(word)) {
           newWords.push(word);
         }
       }
-      
+
       return {
         ...prev,
         paragraph: newParagraph,
-        options: [...prev.options, ...newWords]
+        options: [...prev.options, ...newWords],
       };
     });
-    
+
     setCursorPosition(e.target.selectionStart);
   }
 
@@ -134,7 +138,7 @@ export default function FillWords(props: CreateActivityProps) {
 
   // Handle Enter key in word input
   function handleWordInputKeyPress(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       e.preventDefault();
       addWordToParagraph();
     }
@@ -142,7 +146,7 @@ export default function FillWords(props: CreateActivityProps) {
 
   // Handle Enter key in extra word input
   function handleExtraWordInputKeyPress(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       e.preventDefault();
       addExtraWord();
     }
@@ -152,13 +156,13 @@ export default function FillWords(props: CreateActivityProps) {
   function addExtraWord() {
     if (!extraWordInput.trim()) return;
 
-    setActivityData(prev => {
+    setActivityData((prev) => {
       const wordExists = prev.options.includes(extraWordInput.trim());
       const newOptions = wordExists ? prev.options : [...prev.options, extraWordInput.trim()];
-      
+
       return {
         ...prev,
-        options: newOptions
+        options: newOptions,
       };
     });
 
@@ -167,18 +171,18 @@ export default function FillWords(props: CreateActivityProps) {
 
   // Extract words from paragraph for display
   function extractWordsFromParagraph() {
-    const words: Array<{ word: string, startIndex: number, endIndex: number }> = [];
+    const words: Array<{ word: string; startIndex: number; endIndex: number }> = [];
     const regex = /\[\[\[([^\]]+)\]\]\]/g;
     let match;
-    
+
     while ((match = regex.exec(activityData.paragraph)) !== null) {
       words.push({
         word: match[1],
         startIndex: match.index,
-        endIndex: match.index + match[0].length
+        endIndex: match.index + match[0].length,
       });
     }
-    
+
     return words;
   }
 
@@ -187,7 +191,7 @@ export default function FillWords(props: CreateActivityProps) {
   return (
     <section className="mb-6 bg-white p-4 rounded-xl shadow-sm">
       <h2 className="text-lg font-semibold mb-4">Create Paragraph with Fill Words</h2>
-      
+
       {/* Word Input Section - Special and Extra words in one row */}
       <div className="mb-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -240,19 +244,25 @@ export default function FillWords(props: CreateActivityProps) {
         <h3 className="text-md font-semibold mb-2">Current Word Options</h3>
         <div className="flex flex-wrap gap-2">
           {activityData.options.map((word, index) => (
-            <div key={index} className="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-lg border border-gray-300">
+            <div
+              key={index}
+              className="flex items-center gap-2 px-3 py-2 bg-gray-100 rounded-lg border border-gray-300"
+            >
               <span className="font-medium">{word}</span>
               <button
                 className="text-red-500 hover:text-red-700 text-sm"
                 onClick={() => {
-                  setActivityData(prev => {
+                  setActivityData((prev) => {
                     const wordToRemove = prev.options[index];
-                    const newParagraph = prev.paragraph.replace(new RegExp(`\\[\\[\\[${wordToRemove}\\]\\]\\]`, 'g'), wordToRemove);
-                    
+                    const newParagraph = prev.paragraph.replaceAll(
+                      `[[[${wordToRemove}]]]`,
+                      () => wordToRemove,
+                    );
+
                     return {
                       ...prev,
                       paragraph: newParagraph,
-                      options: prev.options.filter((_, i) => i !== index)
+                      options: prev.options.filter((_, i) => i !== index),
                     };
                   });
                 }}
@@ -271,14 +281,14 @@ export default function FillWords(props: CreateActivityProps) {
       {/* Paragraph Editor and Preview Section - Tabbed interface */}
       <div className="mb-4">
         <h3 className="text-md font-semibold mb-2">Paragraph Editor</h3>
-        
+
         {/* Tab Buttons */}
         <div className="flex mb-2">
           <button
             className={`px-4 py-2 rounded-t-lg transition-colors duration-300 ${
-              !showPreview 
-                ? 'bg-blue-500 text-white' 
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+              !showPreview
+                ? "bg-blue-500 text-white"
+                : "bg-gray-200 text-gray-700 hover:bg-gray-300"
             }`}
             onClick={() => setShowPreview(false)}
           >
@@ -286,20 +296,17 @@ export default function FillWords(props: CreateActivityProps) {
           </button>
           <button
             className={`px-4 py-2 rounded-t-lg transition-colors duration-300 ${
-              showPreview 
-                ? 'bg-blue-500 text-white' 
-                : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+              showPreview ? "bg-blue-500 text-white" : "bg-gray-200 text-gray-700 hover:bg-gray-300"
             }`}
             onClick={() => setShowPreview(true)}
           >
             Preview
           </button>
         </div>
-        
+
         {/* Tab Content */}
         <div className="border border-gray-300 rounded-b-lg">
           {!showPreview ? (
-
             /* Editor Tab - Main text area for writing the paragraph */
             <textarea
               className="w-full h-60 p-4 bg-white transition-colors duration-300 focus:border-blue-500 focus:outline-none resize-none"
@@ -308,7 +315,6 @@ export default function FillWords(props: CreateActivityProps) {
               onChange={handleParagraphChange}
               onSelect={(e) => setCursorPosition(e.currentTarget.selectionStart)}
             />
-            
           ) : (
             /* Preview Tab - Shows how students will see the paragraph */
             <div className="p-4 h-60 bg-gray-50 overflow-y-auto">
@@ -318,7 +324,7 @@ export default function FillWords(props: CreateActivityProps) {
                     {paragraphWords.map((wordInfo, index) => {
                       const beforeWord = activityData.paragraph.slice(
                         index === 0 ? 0 : paragraphWords[index - 1].endIndex,
-                        wordInfo.startIndex
+                        wordInfo.startIndex,
                       );
                       return (
                         <span key={index}>
@@ -333,9 +339,8 @@ export default function FillWords(props: CreateActivityProps) {
                               ×
                             </button>
                           </span>
-                          {index === paragraphWords.length - 1 && 
-                            activityData.paragraph.slice(wordInfo.endIndex)
-                          }
+                          {index === paragraphWords.length - 1 &&
+                            activityData.paragraph.slice(wordInfo.endIndex)}
                         </span>
                       );
                     })}
@@ -345,7 +350,9 @@ export default function FillWords(props: CreateActivityProps) {
                     {activityData.paragraph ? (
                       <span>{activityData.paragraph}</span>
                     ) : (
-                      <span className="text-gray-500 italic">No paragraph text yet. Write your paragraph in the editor.</span>
+                      <span className="text-gray-500 italic">
+                        No paragraph text yet. Write your paragraph in the editor.
+                      </span>
                     )}
                   </div>
                 )}

@@ -98,6 +98,7 @@ model Activity {
   title        String
   instructions String
   activityData Json
+  revision     Int                @default(1)
   status       ActivityStatus     @default(UNPUBLISHED)
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
@@ -133,6 +134,7 @@ model Progress {
   maxScore   Int    @default(100)
   summery    String
   data       Json
+  schemaVersion Int?
   createdAt     DateTime   @default(now())
 
   progressFor String
@@ -140,6 +142,8 @@ model Progress {
 
   progressOf String
   activity   Activity @relation("progressOf", fields: [progressOf], references: [activityID])
+
+  @@unique([progressFor, progressOf])
 }
 
 enum NotificationType {

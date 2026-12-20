@@ -1,297 +1,247 @@
 "use client";
 
-import ActivityTitle from "@/components/templates/view/ActivityTitle";
-import CoverImage from "@/components/templates/view/CoverImage";
-import Footer from "@/components/templates/view/Footer";
-import Instructions from "@/components/templates/view/Instructions";
-import Guide from "@/components/templates/view/Guide";
-import Celebration from "@/components/templates/view/Celebration";
-import GuideButton from "@/components/templates/view/GuideButton";
+import ActivityTitle from "./view/ActivityTitle";
+import CoverImage from "./view/CoverImage";
+import Footer from "./view/Footer";
+import Instructions from "./view/Instructions";
+import Guide from "./view/Guide";
+import Celebration from "./view/Celebration";
+import GuideButton from "./view/GuideButton";
 import { useEffect, useState } from "react";
-import Assistant from "@/components/student/Assistant";
+import Assistant, { type AssistantProps } from "@/components/student/Assistant";
 import { useParams } from "next/navigation";
-import { lazy, Suspense, useMemo } from "react";
 import { accessToken } from "@/lib/supabaseBrowser";
+import { evaluate, type Answer, type Score, type Feedback } from "@/services/assessment/answers";
+import { itemIDs, type Prompt } from "@/services/assessment/contracts";
+import FillWords from "@/templates/2-FillWords-tmpl/View";
+import NameItems from "@/templates/3-NameItems-tmpl/View";
+import SortItems from "@/templates/1-SortItems-tmpl/View";
 
-export type ActivityViewMode = "VIEW" | "SAMPLE" | "PROGRESS" | "PREVIEW";
+import type { ActivityViewMode } from "@/lib/utils/types";
 
-type ViewActivityLayoutProps = {
-  viewMode: ActivityViewMode;
+type Activity = {
+  section: string;
+  title: string;
+  instructions: string;
+  grade: number;
+  difficulty: string;
+  subject: string;
+  status: string;
+  templateCode: string;
+  activityData: Prompt;
+  isScored: boolean;
+  revision?: number;
+  practiceKey?: Answer[];
 };
+type Result = { score: Score; feedback?: Feedback; legacy?: boolean };
+type Lesson = { activity?: Activity; answers?: Answer[]; result?: Result };
 
-export interface ViewActivityProps {
-  activityData: any;
-  resetActivity: boolean;
-  resultIndicator: boolean;
-  setResetActivity: React.Dispatch<React.SetStateAction<boolean>>;
-  setResultValidation: React.Dispatch<React.SetStateAction<{ status: boolean; message: string }>>;
-  setResultData: React.Dispatch<
-    React.SetStateAction<{
-      score: {
-        baseScore: number;
-        maxScore: number;
-        summery: string;
-      };
-      data: any;
-    }>
-  >;
-}
-
-export default function ViewActivityLayout(props: ViewActivityLayoutProps) {
-  const params = useParams();
-  // only one of these 3 available depending on viewMode
-  const templateCode = params.templateCode as string;
-  const activityID = params.activityID as string;
-  const progressID = params.progressID as string;
-
-  // Assistant
-  const [assistantMessage, setAssistantMessage] = useState<{
-    show: boolean;
-    text: string;
-    mood?: "happy" | "angry" | "sad" | "normal" | "scared" | "confused";
-    type?: "normal" | "error" | "success" | "warning" | "info";
-    question?: boolean;
-    onAnswer?: (answer: boolean) => void;
-  }>({ show: false, text: "" });
-
-  // Guide
-  const [unavailable, setUnavailable] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
-
-  // Celebration
-  const [showCelebration, setShowCelebration] = useState(false);
-
-  // Activity data recieved from server
-  const [dbData, setDbData] = useState<{
-    section: string;
-    title: string;
-    instructions: string;
-    activityData: any;
-    difficulty: string;
-    subject: string;
-    grade: number;
-    isScored: boolean;
-    status: string;
+export default function ViewActivityLayout({ viewMode }: { viewMode: ActivityViewMode }) {
+  const { templateCode, activityID, progressID } = useParams<{
     templateCode: string;
-  }>({
-    section: "Section",
-    title: "Title",
-    instructions: "",
-    activityData: {},
-    difficulty: "",
-    subject: "",
-    grade: 0,
-    isScored: false,
-    status: "",
-    templateCode: "",
-  });
-
-  function activityEndpoint() {
-    switch (props.viewMode) {
-      case "SAMPLE":
-        return "/api/templates/sample?" + new URLSearchParams({ templateCode });
-      case "PROGRESS":
-        return "/api/progress/" + progressID;
-      case "PREVIEW":
-        return "/api/activities/" + activityID + "?preview=true";
-      case "VIEW":
-        return "/api/activities/" + activityID;
-    }
-  }
-
-  async function fetchActivity() {
-    const token = await accessToken();
-    const response = await fetch(activityEndpoint(), {
-      headers: { Authorization: "Bearer " + token },
-    });
-    if (!response.ok) return setUnavailable(true);
-    const { data } = await response.json();
-    if (props.viewMode === "PROGRESS") {
-      setDbData(data.activity);
-      setResultData({ score: data.score, data: data.data });
-      setShowCelebration(true);
-    } else {
-      setDbData(props.viewMode === "SAMPLE" ? data.sampleActivity : data);
-    }
-  }
+    activityID: string;
+    progressID: string;
+  }>();
+  const endpoints = {
+    SAMPLE: "/api/templates/sample?" + new URLSearchParams({ templateCode }),
+    PROGRESS: "/api/progress/" + progressID,
+    PREVIEW: "/api/activities/" + activityID + "?preview=true",
+    VIEW: "/api/activities/" + activityID,
+  };
+  const endpoint = endpoints[viewMode];
+  const [lesson, setLesson] = useState<Lesson>();
+  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
-    fetchActivity().catch(() => setUnavailable(true));
-  }, []);
-
-  // Dynamically load template using template code
-  const ViewActivityComponent = useMemo(() => {
-    if (!dbData.templateCode) return null;
-    return lazy(() => import(`@/templates/${dbData.templateCode}/View.tsx`));
-  }, [dbData.templateCode]);
-
-  // For activity -----------------------------------
-
-  // Data used by the viewActivityComponent
-  const [activityData, setActivityData] = useState<any>();
-
-  // When toggled true student's work is reset
-  const [resetActivity, setResetActivity] = useState<boolean>(false);
-
-  // When toggled true a visual indication on correct and incorrect answers is shown
-  const [resultIndicator, setResultIndicator] = useState<boolean>(false);
-
-  // Gives a validation on the student's work at any time
-  // Function doens't grade and score the activity,
-  // only validations like if the student have completed the activity before submission etc
-  const [resultValidation, setResultValidation] = useState<{ status: boolean; message: string }>({
-    status: false,
-    message: "",
-  });
-
-  // Gives the current state of the activity and the scoring
-  // Data is used to restore the activity state for viewing progress
-  const [resultData, setResultData] = useState<{
-    score: { baseScore: number; maxScore: number; summery: string };
-    data: any;
-  }>({ score: { baseScore: 0, maxScore: 0, summery: "" }, data: {} });
-
-  useEffect(() => {
-    setActivityData(dbData.activityData);
-  }, [dbData]);
-
-  // ------------------------------------------------
-
-  async function handleSubmit() {
-    const valid = resultValidation;
-    if (!valid.status) {
-      setAssistantMessage({ show: true, text: valid.message });
-      return;
-    }
-
-    // Close assistant
-    setAssistantMessage({ show: false, text: "" });
-
-    // If viewMode is not student view the acitivty is not submitted
-    // Just indicate correct and incorrect answers,
-    // celebrate a bit and leave
-    if (props.viewMode !== "VIEW") {
-      setResultIndicator(true);
-      setShowCelebration(true);
-      return;
-    }
-
-    // Progress is saved only for scored activities
-    if (dbData.isScored) {
+    const controller = new AbortController();
+    async function load() {
       const token = await accessToken();
-      const form = JSON.stringify({ activityID, ...resultData });
-
-      const url = `/api/progress`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: form,
+      const response = await fetch(endpoint, {
+        signal: controller.signal,
+        headers: { Authorization: "Bearer " + token },
       });
-
-      const resData = await res.json();
-
-      if (resData.status) {
-        setResultIndicator(true);
-        setShowCelebration(true);
-        setTimeout(() => {
-          setShowCelebration(false);
-          setAssistantMessage({ show: true, text: resData.data });
-        }, 4000);
+      if (!response.ok) throw Error();
+      const { data } = await response.json();
+      if (controller.signal.aborted) return;
+      if (viewMode === "PROGRESS") {
+        const { activity, answers, score, feedback, legacy } = data;
+        setLesson({ activity, answers, result: { score, feedback, legacy } });
       } else {
-        setAssistantMessage({ show: true, text: resData.data });
+        setLesson({ activity: viewMode === "SAMPLE" ? data.sampleActivity : data });
       }
     }
-
-    // Celebration is shown regardless of graded or not
-    setResultIndicator(true);
-    setShowCelebration(true);
-  }
+    setUnavailable(false);
+    setLesson(undefined);
+    load().catch(() => {
+      if (!controller.signal.aborted) setUnavailable(true);
+    });
+    return () => controller.abort();
+  }, [endpoint, viewMode]);
 
   if (unavailable) return <main className="p-8">Activity unavailable.</main>;
+  if (!lesson) return <main className="p-8">Loading activity...</main>;
+  if (!lesson.activity) {
+    const score = lesson.result?.score;
+    return (
+      <main className="p-8">
+        <h1>Saved result</h1>
+        <p>
+          {score?.baseScore} / {score?.maxScore} · {score?.summary}
+        </p>
+        <p>The original activity details are unavailable.</p>
+      </main>
+    );
+  }
+  return (
+    <Player
+      key={endpoint}
+      activityID={activityID}
+      viewMode={viewMode}
+      activity={lesson.activity}
+      initial={lesson}
+    />
+  );
+}
+
+function Player({
+  activityID,
+  viewMode,
+  activity,
+  initial,
+}: {
+  activityID: string;
+  viewMode: ActivityViewMode;
+  activity: Activity;
+  initial: Lesson;
+}) {
+  const [assistantMessage, setAssistantMessage] = useState<AssistantProps["assistantMessage"]>({
+    show: false,
+    text: "",
+  });
+  const [showGuide, setShowGuide] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(Boolean(initial.result));
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries((initial.answers ?? []).map(({ itemID, value }) => [itemID, value])),
+  );
+  const [result, setResult] = useState(initial.result);
+  const [saving, setSaving] = useState(false);
+  const prompt = activity.activityData;
+  const scored = viewMode === "VIEW" && activity.isScored;
+  const review = viewMode === "PROGRESS" || (scored && Boolean(result));
+  const answers = itemIDs(prompt).map((itemID) => ({ itemID, value: values[itemID] ?? "" }));
+  const practice = activity.practiceKey && evaluate(activity.practiceKey, answers);
+
+  function message(text: string) {
+    setAssistantMessage({ show: true, text });
+  }
+
+  async function handleSubmit() {
+    if (saving || review) return;
+    if (answers.some((entry) => !entry.value.trim())) {
+      message(prompt.kind === "sort" ? "Please sort every item." : "Please complete every answer.");
+      return;
+    }
+    setAssistantMessage({ show: false, text: "" });
+    if (!scored && practice) {
+      setResult(practice);
+      setShowCelebration(true);
+      return;
+    }
+    if (!scored) return;
+    setSaving(true);
+    try {
+      const token = await accessToken();
+      const response = await fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ activityID, revision: activity.revision, answers }),
+      });
+      const { status, data } = await response.json();
+      if (!response.ok || !status || !data?.progressID || !data.score || !data.feedback) {
+        if (response.status === 409 && typeof data === "string") return message(data);
+        throw Error();
+      }
+      setResult(data);
+      setShowCelebration(true);
+    } catch {
+      message("We couldn't confirm your save. Your answers are still here. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const controls = {
+    values,
+    feedback: result?.feedback,
+    locked: review || saving,
+    onChange(itemID: string, value: string) {
+      setResult(undefined);
+      setValues((current) => ({ ...current, [itemID]: value }));
+    },
+  };
   return (
     <>
       <div
         className="fixed inset-0 bg-cover bg-center"
         style={{
-          backgroundImage: `url('/templates/${templateCode || dbData.templateCode}/activity-background.jpeg')`,
-          backgroundAttachment: "fixed",
+          backgroundImage:
+            "url('/templates/" + activity.templateCode + "/activity-background.jpeg')",
         }}
       >
         <div className="max-w-6xl mx-auto h-full overflow-y-auto p-4 pb-4 backdrop-blur-xs bg-transparent">
-          {/* Cover image */}
-          <CoverImage templateCode={dbData.templateCode}>
-            {/* Activity title */}
-            <ActivityTitle
-              viewMode={props.viewMode}
-              templateCode={templateCode || dbData.templateCode}
-            >
+          <CoverImage templateCode={activity.templateCode}>
+            <ActivityTitle viewMode={viewMode} templateCode={activity.templateCode}>
               <span className="p-1 rounded-xl pl-2 pr-2 bg-stone-600/20 font-semibold text-amber-300 drop-shadow-sm">
-                {dbData.section}
+                {activity.section}
               </span>
-              <span className="ml-2 text-gray-700">{dbData.title}</span>
+              <span className="ml-2 text-gray-700">{activity.title}</span>
             </ActivityTitle>
-            {/* Instructions */}
-            <Instructions instructions={dbData}>{dbData.instructions}</Instructions>
+            <Instructions instructions={activity}>{activity.instructions}</Instructions>
           </CoverImage>
-
-          {/* Activity content */}
-          <Suspense>
-            {activityData && ViewActivityComponent ? (
-              <ViewActivityComponent
-                activityData={activityData}
-                resetActivity={resetActivity}
-                setResetActivity={setResetActivity}
-                setResultValidation={setResultValidation}
-                resultIndicator={resultIndicator}
-                setResultData={setResultData}
-              />
-            ) : (
-              <div className="flex items-center justify-center p-8 h-full">
-                <div className="text-lg text-gray-600">Loading activity...</div>
-              </div>
-            )}
-          </Suspense>
-
-          {/* Footer */}
-          <Footer
-            viewMode={props.viewMode}
-            setResetActivity={setResetActivity}
-            setResultIndicator={setResultIndicator}
-            setAssistantMessage={setAssistantMessage}
-            handleSubmit={handleSubmit}
-          />
+          {prompt.kind === "fill" && <FillWords prompt={prompt} {...controls} />}
+          {prompt.kind === "name" && <NameItems prompt={prompt} {...controls} />}
+          {prompt.kind === "sort" && <SortItems prompt={prompt} {...controls} />}
+          {review && result ? (
+            <footer className="sticky bottom-0 rounded-xl bg-white text-center p-3">
+              <button
+                className="text-blue-800 font-semibold underline"
+                onClick={() => setShowCelebration(true)}
+              >
+                {result.legacy ? "Historical result" : "Saved result"} · {result.score.baseScore} /{" "}
+                {result.score.maxScore}
+              </button>
+            </footer>
+          ) : (
+            <Footer
+              scored={scored}
+              saving={saving}
+              setAssistantMessage={setAssistantMessage}
+              handleSubmit={handleSubmit}
+              reset={() => {
+                setValues({});
+                setResult(undefined);
+              }}
+            />
+          )}
         </div>
-
-        {/* Assistant */}
-        {/* Shown for notifications and error messages */}
         {assistantMessage.show && (
           <Assistant
             assistantMessage={assistantMessage}
             setAssistantMessage={setAssistantMessage}
           />
         )}
-
-        {/* Guide */}
-        {/* Not available for progress and scored activities */}
-        {showGuide && (
-          <Guide showGuide={showGuide} setShowGuide={setShowGuide} resultData={resultData} />
+        {showGuide && practice && (
+          <Guide showGuide={showGuide} setShowGuide={setShowGuide} resultData={practice} />
         )}
-
-        {/* Celebration */}
-        {showCelebration && (
+        {showCelebration && result && (
           <Celebration
             showCelebration={showCelebration}
             setShowCelebration={setShowCelebration}
-            score={resultData.score}
+            score={result.score}
           />
         )}
       </div>
-
-      {/* Guide toggle button  */}
-      {(props.viewMode === "VIEW" || props.viewMode === "PREVIEW") && !dbData.isScored && (
+      {(viewMode === "VIEW" || viewMode === "PREVIEW") && !activity.isScored && (
         <GuideButton setShowGuide={setShowGuide} />
       )}
     </>

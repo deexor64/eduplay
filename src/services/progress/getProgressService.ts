@@ -1,18 +1,19 @@
 import { prisma } from "@/lib/prisma";
+import { legacyReview, readSnapshot } from "@/services/assessment/review";
 
-export default async function getProgressService(
-  data: any,
-): Promise<{ status: boolean; data: any }> {
-  if (!data.userPermissions?.studentID) return { status: false, data: "Progress not found" };
+export default async function getProgressService(data: {
+  progressID: string;
+  userPermissions: { studentID: string };
+}) {
+  const missing = { status: false, data: "Progress not found" } as const;
+  if (!data.userPermissions?.studentID) return missing;
   const progress = await prisma.progress.findUnique({
-    where: {
-      progressID: data.progressID,
-      progressFor: data.userPermissions.studentID,
-    },
+    where: { progressID: data.progressID, progressFor: data.userPermissions.studentID },
     select: {
       baseScore: true,
       maxScore: true,
       summery: true,
+      schemaVersion: true,
       data: true,
       activity: {
         select: {
@@ -29,22 +30,20 @@ export default async function getProgressService(
       },
     },
   });
-
-  if (!progress) return { status: false, data: "Progress not found" };
-
-  return {
-    status: true,
-    data: {
-      score: {
-        baseScore: progress.baseScore,
-        maxScore: progress.maxScore,
-        summery: progress.summery,
-      },
-      data: progress.data,
-      activity: {
-        ...progress.activity,
-        activityData: progress?.data,
-      },
-    },
+  if (!progress) return missing;
+  const score = {
+    baseScore: progress.baseScore,
+    maxScore: progress.maxScore,
+    summary: progress.summery,
   };
+  const legacy = progress.schemaVersion == null;
+  const saved = progress.schemaVersion === 1 ? readSnapshot(progress.data) : null;
+  const historical = legacy ? legacyReview(progress.activity.templateCode, progress.data) : null;
+  const details =
+    saved ??
+    (historical && {
+      activity: { ...progress.activity, activityData: historical.activityData },
+      answers: historical.answers,
+    });
+  return { status: true as const, data: { score, legacy, ...details } };
 }

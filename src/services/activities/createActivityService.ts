@@ -1,8 +1,9 @@
+import type validate from "@/validators/activities/createActivityValidator";
 import { prisma } from "@/lib/prisma";
 
 export default async function createActivityService(
-  data: any,
-): Promise<{ status: boolean; data: any }> {
+  data: Extract<Awaited<ReturnType<typeof validate>>, { status: true }>["data"],
+) {
   const existing = await prisma.activity.create({
     data: {
       title: data.title,
