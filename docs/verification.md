@@ -1,6 +1,6 @@
 # Verification plan
 
-Use this checklist with the [refactor plan](refactor-plan.md). V0–V10 have local evidence below. V11 remains pending.
+Use this checklist with the [refactor plan](refactor-plan.md). V0–V11 have local evidence below.
 
 ## Current checks
 
@@ -51,6 +51,15 @@ docker build -t eduplay:local \
 docker run --rm --network host -e HOSTNAME=127.0.0.1 -e PORT=3711 \
   -e DATABASE_URL -e SUPABASE_SECRET_KEY eduplay:local
 ```
+
+### R4 evidence
+
+21 December 2026, based on `df32cab`. Two new local Supabase CLI 3.6.0 projects ran sequentially with PostgreSQL 17.12, Auth, Storage and Mailpit. The native app used 127.0.0.1 port 3711. Only synthetic data was used.
+
+- **Setup** — V0 passed with Node 24.12.0, pnpm 10.34.9 and 28 unit tests. The source and destination each began without an app schema, accounts or buckets. Setup, seed and setup again verified six profiles, three templates and two private buckets before adding two demo accounts. Both targets applied both migrations, reported current status and showed no Prisma drift. All eight application tables had RLS, neither browser role had schema usage and all ten foreign keys were validated.
+- **V11 comparison** — Followed the [rehearsal](supabase-migration.md#v11-local-rehearsal). Restored both logical dumps into the second project and recreated the private buckets via the Storage API. Full row digests matched for 12 users, 5 staff profiles, 8 pupil profiles, 3 templates, 29 activities, 17 results, 2 notifications and 2 read receipts, plus 12 Auth users and 12 email identities. This includes IDs, timestamps, roles, grades, legacy and versioned JSON, marks and references. One V2 negative fixture intentionally held both profile types and was denied before and after recovery. One profile image and two lesson images matched by key and bytes. No discrepancies.
+- **Access and replay** — Temporary Chromium and API checks on each stack exercised Mailpit recovery, password setup, a new sign-in, three staff roles, independent receipt state, nine owner reviews and private images. Another pupil could not open those reviews or images. Anonymous and authenticated direct Storage downloads failed as expected. Both stacks passed the login, HTTP and assessment suites in [development setup](development.md). The replay added four users, 28 activities, 17 results, one receipt and three objects after comparison. No concurrent writers or live switch.
+- **Limits** — The rehearsal used local owner privileges. It excludes cloud recovery, restricted runtime roles, OAuth, hosted mail, historical transfers, device and spoken screen-reader checks. No existing service was changed.
 
 ### R3 evidence
 
@@ -154,7 +163,7 @@ Prepare a practice and a scored example of each template, one unpublished activi
 | V8 | List A, B, C in that order, two per page. Only C is completed. Apply each completion filter. | Completed page one contains C with total 1. Incomplete page one contains A and B with total 2. The old code returned an empty completed page one with total 3. |
 | V9 | Complete A then B. Edit A later. Include 75/100 and 25/50 in one subject, then check an empty account. | B appears first. With points-weighted scoring, the combined result is 100/150 rounded to 67%. Empty totals are defined. Practice leaves scored counts unchanged. |
 | V10 | Navigate by keyboard and touch on a small tablet. Check spoken labels, answer feedback, a network failure, a filter with no results and a retry. | All exercises are operable, answers are not spoken prematurely, feedback includes text and retries preserve unsaved work. |
-| V11 | Rehearse the [Supabase transition](supabase-migration.md) and recovery for PostgreSQL, Auth and Storage. Repeat the classroom workflow with all legacy services disconnected. | Record counts, IDs, role access, saved results, read receipts and media references match. Reconciliation accounts for writes made after switching. |
+| V11 | Rehearse a [fresh installation](supabase-migration.md) and recovery for PostgreSQL, Auth and Storage. Repeat the classroom workflow with all legacy services disconnected. | Record counts, IDs, role access, saved results, read receipts and media references match. Compare before replay and account for later test writes. |
 
 ## Suggested automation
 

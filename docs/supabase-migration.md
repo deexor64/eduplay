@@ -1,29 +1,41 @@
-# Supabase migration plan
+# Supabase installation and recovery
 
-**Decision** — EduPlay uses Supabase for authentication, PostgreSQL and file storage. R1 integrated the application. Historical data transfer and live cutover remain pending. Keep Next.js and initially retain Prisma for the application schema.
+EduPlay uses Supabase Auth, PostgreSQL and private Storage. Prisma owns the eight application tables. Supabase owns the Auth and Storage schemas. The R4 and R5 [decision](refactor-plan.md) covers a fresh installation with synthetic fixtures only. There is no historical import, live cutover or external service retirement. See [school deployment](deployment.md) for separate operational requirements.
 
-**Development path** — Use the [R0 development setup](development.md) for an isolated cloud project with synthetic data. See [verification](verification.md) for the R1 rehearsal. No accounts with the retiring providers are required for this setup.
+## V11 local rehearsal
 
-**Existing data** — Use the stages below to prepare R4. If there are no historical records to transfer, skip import and reconciliation against previous providers. Verify the complete workflow on a clean Supabase installation. If old data exists, preserve it until the import and recovery checks pass.
+Use **two disposable local CLI projects** with distinct new project IDs, identical versions and the same loopback ports, one at a time. Keep the source stopped and recoverable until verification finishes. Never use this procedure with a linked, cloud or shared project. The application guard protects the TypeScript checks. It cannot validate Docker commands.
 
-## Scope and ownership
+1. Follow [local integration setup](development.md#optional-local-integration-suite) in a clean copy. Run the login, HTTP and browser assessment suites. The HTTP suite leaves one intentionally conflicting profile for denial testing. To reproduce the recorded inventory also add a student group notification with a read receipt for the first Grade 2 fixture and a deleted copy of an unpublished activity with a new ID.
+2. Use **Reset Password** for that pupil. Open the new message in local Mailpit, follow the setup link, set a temporary password and sign in again. Check the pupil’s saved reviews, withdrawn lesson picture, private photo and read status. Check that a different pupil cannot open the first pupil’s reviews or photo and sees independent group read status. Confirm all three staff roles and denial of the conflicting profile.
+3. Stop the application and all writers. In a private shell set `db` to the exact source database container name from `docker ps`. Keep the local environment from step 1. Record only aggregate results. The directory below contains sensitive synthetic Auth data and images. Keep it outside Git and never print its contents.
 
-| Component | Previous installation | R4 transition |
-| --- | --- | --- |
-| Application data | Neon PostgreSQL via [Prisma](../prisma/schema.prisma) | Move to Supabase PostgreSQL. Keep Prisma as the owner of application schema migrations and preserve existing identifiers. |
-| Authentication | Firebase browser and server clients, custom claims and `AuthProvider` | Replace Firebase with Supabase Auth. Link each verified identity to its application user. |
-| Files | EdgeStore URLs in profiles, activity content and saved answers | Move uploaded files to Supabase Storage. Separate profile photos and activity assets. Resolve stable object keys at read time. |
-| Server logic | Next.js API routes and server actions | Keep policy checks, validation and grading on the server throughout the migration. |
-| Scheduled cleanup | A job that currently performs no deletion | Decide retention separately. Keep destructive cleanup disabled during migration. |
+```sh
+set -eu
+umask 077
+backup=$(mktemp -d)
+pnpm exec tsx --conditions=react-server tests/local-recovery.ts capture "$backup"
+docker exec "$db" pg_dump -U supabase_admin -d postgres -Fc --data-only \
+  -t auth.users -t auth.identities > "$backup/auth.dump"
+docker exec "$db" pg_dump -U postgres -d postgres -Fc --data-only \
+  -n eduplay_dev -T eduplay_dev._prisma_migrations > "$backup/app.dump"
+```
 
-### Decisions before the first rehearsal
+4. Stop the source with `supabase stop --project-id "$source_id"` using its exact project ID. Start the second project as in step 1, **without setup or seeding**. Replace the local settings and `db` with those of the destination. Confirm the new ID and matching service versions. The check below requires an absent application schema, no users and no buckets. Recreate the schema from Git so the target has its own migration history. Restore only the two synthetic Auth tables needed by these email accounts. Sessions, refresh tokens and mail are outside this rehearsal.
 
-- Determine whether the target starts empty or requires a historical import. Record the source of truth for each service, the maintenance window, the person responsible for rollback and how long the old system will remain recoverable.
-- Choose one schema migration owner per object. Limit Prisma to application-owned tables. Keep provider-managed authentication and storage internals out of the application migration history.
-- Identify any tables reachable through a browser-facing data API. Restrict grants and use row-level security for exposed data. Test with real application roles in an isolated project. A privileged database connection can behave differently from a pupil session, so keep application authorization checks.
-- Choose distinct runtime and migration connections appropriate to the installed Prisma version. Keep secrets on the server and out of client bundles, documentation and logs.
+```sh
+test "$(docker exec "$db" psql -U postgres -d postgres -Atc \
+  "select to_regnamespace('eduplay_dev') is null, (select count(*) from auth.users), (select count(*) from storage.buckets);")" = 't|0|0'
+pnpm exec prisma migrate deploy
+docker exec -i "$db" pg_restore -U supabase_admin -d postgres --single-transaction --data-only < "$backup/auth.dump"
+docker exec -i "$db" pg_restore -U postgres -d postgres --single-transaction --data-only < "$backup/app.dump"
+pnpm exec tsx --conditions=react-server tests/local-recovery.ts restore "$backup"
+pnpm exec prisma migrate status
+pnpm exec prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
+```
 
-See the official [Prisma connection guide](https://supabase.com/docs/guides/database/prisma) and [row-level security guide](https://supabase.com/docs/guides/database/postgres/row-level-security) when selecting connection and access settings.
+5. Compare **before signing in** because login changes Auth timestamps. The [recovery check](../tests/local-recovery.ts) compares counts and SHA-256 digests of sorted full rows, checks Auth links, schema privileges, RLS and foreign keys, then recreates the two private buckets via Storage. It checks type and size restrictions, matches the inventory against saved references and downloads each file for byte comparison. A database dump alone cannot restore the files.
+6. Stop on any error or difference. Preserve the source, investigate privately and use another empty destination for a retry. After a match, rebuild if public settings changed, start the destination app on 3711, repeat step 2 **before** adding new records, then rerun login, HTTP and assessment checks. Distinguish these new writes from the frozen comparison. Stop the app, remove only the two disposable projects and securely dispose of the private temporary files.
 
 ## R0 development baseline reconciliation
 
@@ -43,45 +55,6 @@ If any duplicate pair exists, stop. Preserve every ID, timestamp, answer and gra
 
 With zero duplicate pairs the migration adds the unique index, activity revision trigger and nullable progress schema version. Existing progress keeps its original JSON and a null version. Verify V1–V7 with a compatible build before resuming writes. Keep the reader for version 1 if the writer is disabled.
 
-## Stage A · PostgreSQL
-
-1. Rehearse with a disposable project and synthetic fixtures. Inventory migration history, counts per model, duplicate progress pairs, orphaned links, enum values and JSON variants. Capture representative dashboard results.
-2. For a clean target, apply the reviewed application migrations in order. For an existing target, first reconcile migration history and schema drift. Use one import strategy to prevent applying the same schema twice.
-3. If historical data is in scope, take a restricted backup and prove it can be restored in an authorized environment. Preserve primary keys, foreign keys, timestamps, read receipts and JSON. Import users and templates first, profiles next, then activities and notifications, followed by progress and notification reads.
-4. Compare all eight model counts and key sets. Verify relationships, grade distribution, score totals, publication states and representative review payloads. Investigate every discrepancy. Record only aggregate evidence.
-5. Verify the application queries against Supabase PostgreSQL. Run V1–V10 from the [verification plan](verification.md) after the identity and storage stages.
-
-**Acceptance** — The same pupil IDs resolve to the expected activities and saved work. The migration introduces no unexplained data differences or additional access.
-
-## Stage B · Supabase Auth
-
-Legacy registration stored the Firebase UID in `User.userID`. Replacing this value throughout the database would affect linked profiles and read receipts. Keep the application key stable.
-
-1. Populate the unique `User.authId` mapping with each verified Supabase subject. Require exactly one match per identity. Preserve teacher and pupil IDs separately. Reconcile ambiguous and missing records before switching sign-in.
-2. Keep staff role, account type, grade and status under server control. Separate application roles from database roles. Never infer administrator rights from editable profile metadata or match existing accounts solely by a supplied email.
-3. Rehearse first-administrator access, password setup or reset, Google sign-in, email verification, suspension, logout and session renewal. Select a supported account transfer or invitation flow. Do not export plaintext passwords.
-4. Switch the sign-in adapter only after account linkage is verified. Track identities created during transition so rollback can preserve new accounts. Remove obsolete claims handling after the recovery window.
-
-The application now uses Supabase for sign-in, token verification and administration. Verify that a new user can complete the entire sign-in and recovery flow through Supabase Auth.
-
-**Acceptance** — Each test identity reaches one correct profile and retains its permissions, saved work and notification history. An unlinked identity has no application access.
-
-## Stage C · Supabase Storage
-
-1. Inventory `User.displayPicUrl`, `Template.sampleActivity`, `Activity.activityData` and `Progress.data`. Distinguish bundled artwork from remotely stored files. Record shared references so one object can support several activities.
-2. Define ownership, read, write, replacement and removal policies for each bucket. Keep profile images private. Limit lesson media visibility to the intended audience. Enforce file type and size on upload.
-3. Copy objects and verify file counts, sizes and content checksums. Keep a restricted mapping from old references to new keys. Update the uploader, image configuration and readers before changing stored references.
-4. Resolve private files at request time. Never persist an expiring signed URL as the permanent media reference. Verify older reviews and new uploads before retiring old objects.
-
-See [Supabase Storage access control](https://supabase.com/docs/guides/storage/security/access-control). **Acceptance** requires every referenced asset to resolve for an authorized viewer and private photos to remain inaccessible to unrelated accounts.
-
 ## Cutover and recovery for an existing installation
 
-| Point | Proceed when | Recovery action |
-| --- | --- | --- |
-| Before switching | Restore rehearsal passed, backup verified, no unexplained discrepancies, previous release available | Leave the source active and resolve differences in isolation. |
-| During switch | Writes paused, final changes copied, reconciliation repeated and all three Supabase services verified together | Keep writes paused. Restore the previous configuration and compatible application release, then repeat smoke checks. |
-| After switching | Sign-in, authoring, publication, submission, saved review and access checks pass | If writes resumed, pause again and reconcile new records, identities or files before switching back. Never discard accepted pupil work. |
-| After observation | Error rates, account linkage and data checks remain acceptable for the agreed window | Retire old credentials and services only after recovery evidence is recorded. |
-
-Stop the transition for unauthorized access, lost links, unreadable reviews, missing media or inconsistent marks. Record the stage, release, verification results, unresolved differences, rollback point and decision in the migration log. Keep raw personal records outside the repository.
+An existing installation requires its own reviewed inventory, recovery point and compatible release. Preserve application IDs, account mappings, private media, receipts and both [saved work formats](activity-contracts.md). Never run the local fixture restore against an installation with accepted writes. Pause writers on failure, preserve all later submissions and reconcile any differences before resuming. A successful synthetic rehearsal does not authorize a live switch.

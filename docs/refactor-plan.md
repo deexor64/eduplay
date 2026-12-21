@@ -1,6 +1,6 @@
 # EduPlay refactor plan
 
-**Status** — R0 through R3.4 verified locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R3.5 is proposed. R4 and R5 are pending.
+**Status** — R0 through R3.4 verified locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R4 verified locally on 21 December 2026. R5 is pending.
 
 **Goal** — Preserve the three classroom activities and their saved history while making pupil access, assessment and a Supabase transition independently testable. Keep the current Next.js application and incrementally replace the parts that need work.
 
@@ -15,10 +15,10 @@ Read the [architecture](architecture.md) first. Use the check IDs in the [verifi
 | R1.5 | R1 application | Portable single-app deployment, pnpm and Biome |
 | R2 | R1 identity and access rules | Server-verified scores and compatible review |
 | R3 | R1 for filtering, R2 for final dashboard totals | Reliable progress reports and clear classroom controls |
-| R4 | R0 for rehearsal, R1–R3 for live transition | Verified Supabase migration with a recovery path |
-| R5 | R4 acceptance for each migrated component | Retired dependencies and a repeatable release process |
+| R4 | R0–R3 | Verified fresh Supabase installation and recovery with synthetic data |
+| R5 | R4 acceptance | Retired dependencies and a repeatable release process |
 
-The next planned migration work is the synthetic R4 rehearsal. Keep the production switch separate from the grading change.
+R4 and R5 use only synthetic accounts, records and files in isolated environments. This fresh installation has no historical data to import. A live cutover and retirement of external services are outside both phases.
 
 ## R0 · Set up development on Supabase
 
@@ -64,22 +64,18 @@ The next planned migration work is the synthetic R4 rehearsal. Keep the producti
 
 **Exit verified locally** — [R3 evidence](verification.md#r3-evidence) covers V8–V10, including browser authoring, preview, pupil play and review for every format. Administrator publication was checked through the server action. V10 used Chromium keyboard input, accessible names and emulated touch. Physical devices and spoken screen-reader output still need manual checks.
 
-### R3.5 · Proposed template refactor
+## R4 · Verify a fresh Supabase installation and recovery
 
-Consider a separate review of shared editor and player structure. Preserve [activity contracts](activity-contracts.md) and rerun V1 and V5–V10 before accepting structural changes. This proposal is outside R3.1–R3.4.
+- [x] **R4.1** Rehearse the [fresh installation](supabase-migration.md) in an isolated Supabase environment. Use bundled templates and synthetic accounts, activities, results, notifications and media. Record the expected state for recovery checks.
+- [x] **R4.2** Apply the Prisma migrations to an empty application database. Verify the schema, permissions, relationships and saved work using the synthetic fixtures.
+- [x] **R4.3** Verify Supabase Auth account linkage, sign-in recovery and private Storage access. Rehearse restoring the synthetic installation and repeat the classroom workflow.
 
-## R4 · Verify the Supabase transition and switch over
+**Exit verified locally** — [R4 evidence](verification.md#r4-evidence) records the V11 restore and classroom replay on a second empty project. All row digests, role checks, receipts, media keys and object bytes matched.
 
-- [ ] **R4.1** Inventory any existing records, accounts and files. Decide which historical data to import and define a recovery window. Rehearse the [migration plan](supabase-migration.md) using synthetic records.
-- [ ] **R4.2** Prepare the target Supabase PostgreSQL database with Prisma. Verify the schema and any imported records, permissions and saved work.
-- [ ] **R4.3** Verify Supabase Auth account linkage and Supabase Storage media references. Rehearse sign-in recovery, media access and rollback. Switch the application after all three services pass verification.
+## R5 · Finish cleanup and verify reproducibility
 
-**Exit** — V11 passes for PostgreSQL, Auth and Storage. The application runs with all three previous providers disconnected. Record reconciliation results, restore rehearsal and the decision to proceed.
-
-## R5 · Finish the transition
-
-- [ ] **R5.1** After the agreed recovery window, remove retired adapters, dependencies, configuration entries and obsolete jobs. Retain the migration record and recovery evidence without credentials or pupil data.
-- [ ] **R5.2** Update the README, architecture, agent guidance and local setup to match the running system. Run the full verification matrix against a fresh environment.
+- [ ] **R5.1** Remove any remaining obsolete provider adapters, dependencies, configuration entries and jobs from the repository. Retain recovery evidence and compatibility with saved activity formats.
+- [ ] **R5.2** Update the README, architecture, agent guidance and local setup. Follow the documented setup in a fresh isolated environment and run V0–V11 with synthetic data only.
 
 **Exit** — The documented setup reproduces the application and all selected workflows pass without the retired services.
 
@@ -90,6 +86,6 @@ Consider a separate review of shared editor and player structure. Preserve [acti
 | Demonstrator permissions | Selected 20 December 2026 for V1–V2. Allow template browsing and samples only to keep pupil records and authoring restricted. | R1.1 |
 | Access to withdrawn activities | Selected 20 December 2026 for V3. Disable attempts and keep owner-only review so withdrawal preserves saved work. | R1.2 |
 | Saved attempt policy | Selected 20 December 2026 for V5–V7. Keep the first scored result per pupil and activity to make retries safe. Allow unlimited unsaved practice. Stop on historical duplicates pending an explicit owner decision. | R2.3 |
-| Historical import | Preserve any existing records, accounts and files pending an inventory. A fresh installation can start with empty application tables and bundled templates. | R4.1 |
+| Installation and test data | Selected 20 December 2026 for R4 and R5. No existing school data needs transfer. Use synthetic fixtures for V0–V11, including recovery. Skip historical import, comparison with previous providers and live cutover. | R4.1 |
 
 Record the selected option, rationale, impacted tests and date here when a decision is made. Class enrolment, assignments, new templates, parent accounts and teacher reporting are separate product work.
