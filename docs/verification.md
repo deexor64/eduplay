@@ -4,7 +4,7 @@ Use this checklist with the [refactor plan](refactor-plan.md). V0–V11 have loc
 
 ## Current checks
 
-Follow [development setup](development.md) for prerequisites and the guarded cloud seed. Run the commands below from the root. For a credential-free Prisma schema check on Linux, use a placeholder connection only for validation.
+Follow [development setup](development.md) for prerequisites and the guarded local seed. Run the commands below from the root. For a credential-free Prisma schema check on Linux, use a placeholder connection only for validation.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -41,7 +41,7 @@ docker compose --env-file /dev/null down
 
 Expect 401 for the anonymous session. Before stopping the app, check that the sign-in page displays the unavailable state. Inspect build history, runtime logs and image contents privately for accidental secrets. Keep raw output out of reports.
 
-For authenticated checks, complete steps 1–3 of the [local integration setup](development.md#optional-local-integration-suite). On Linux use the following in place of the native server in step 4. Host networking lets this test container reach the CLI stack's loopback addresses. Run `pnpm run test:local` in the other local shell, then check **Sync Templates** and sample images through the browser. Stop the server when finished.
+For authenticated checks, complete steps 1–4 of the [local integration setup](development.md#optional-local-integration-suite). On Linux use the following in place of the native server in step 5. Host networking lets this test container reach the CLI stack's loopback addresses. Run `pnpm run test:local` in the other local shell, then check **Sync Templates** and sample images through the browser. Stop the server when finished.
 
 ```sh
 docker build -t eduplay:local \
@@ -51,6 +51,15 @@ docker build -t eduplay:local \
 docker run --rm --network host -e HOSTNAME=127.0.0.1 -e PORT=3711 \
   -e DATABASE_URL -e SUPABASE_SECRET_KEY eduplay:local
 ```
+
+### R5 evidence
+
+21 December 2026, cleanup working tree based on `df32cab` with the R4 changes. A clean copy of the tracked files used two more empty CLI 3.6.0 projects, synthetic fixtures and the native production server on loopback port 3711. No cloud connection or legacy provider settings were used.
+
+- **V0** — Node 24.12.0 and pnpm 10.34.9 passed the frozen install, Prisma validation, Biome and Next lint, type checking and all 28 unit tests. Both the credential-free build and local build generated 26 static pages. The retired cleanup endpoint returned 404. Setup, seed and repeated setup verified six accounts, three templates and two private buckets. The optional seed added two browser accounts.
+- **V1–V10** — Both login cases, the [HTTP suite](../tests/local-supabase.ts) and [Chromium assessment suite](../tests/local-assessment.ts) passed before and after recovery. Coverage included administrator sync and publication via actions, role and grade denials, registration retry and XLSX parsing, private uploads, concurrent scoring, rollback, legacy and current reviews, V8 pagination and the V9 empty and 67% dashboards on the first run. Chromium exercised all three editors, samples, preview, practice, scored play, saved review, keyboard input, emulated touch and retry after failed requests. The simulated database outage produced its expected diagnostic.
+- **V11** — Repeated the [two-project restore](supabase-migration.md#v11-local-rehearsal) with a new baseline. Counts matched the [R4 inventory](#r4-evidence). All ten table digests matched this run’s source, including 17 saved results and two read receipts. Both buckets and all three files passed inventory and byte checks. Both databases had current migrations and no model drift. Mailpit password recovery, fresh sign-in, role and conflicting-profile checks, nine owner reviews and cross-pupil denials passed on both sides. Replay ended with 16 users, 57 activities, 34 results, three receipts and six objects. No unexplained differences. The temporary servers, projects, volumes and backups were removed.
+- **Separate container check** — The app image build stopped during the frozen install when the npm registry request for TypeScript timed out. Container startup and Compose were not verified in R5. No Docker networking changes were made. Physical tablets, spoken screen-reader feedback, hosted delivery, OAuth, cloud restore, production roles and load remain unverified.
 
 ### R4 evidence
 
@@ -131,6 +140,16 @@ The browser checks were manual automation outside the repository. Use [the local
 - The original checkout's missing seed entry, interactive lint prompt and dependency on an AI key during build have been resolved. See R1 above for subsequent coverage.
 
 ### Cloud verification
+
+**21 December 2026 · Cloud development switch** — The existing application configuration already selected the same Supabase Cloud project as the scoped MCP configuration. Verification used Prisma and the Supabase clients directly. The temporary native build ran on port 3711.
+
+- The private schema matched the pre-assessment model. Both affected tables were empty, the duplicate inventory was zero and no concurrent activity or progress writer was observed. No cloud data export was taken. Prisma deployed only [1_assessment](../prisma/migrations/1_assessment/migration.sql). Migration status was current, model drift was empty and the revision trigger was enabled.
+- Eight synthetic accounts had matching Auth IDs, emails and profiles. The three stored samples and metadata matched the bundled templates. All eight application tables had RLS, all ten foreign keys were validated and neither browser role had schema usage.
+- Temporary fixture sessions verified administrator, teacher, demonstrator and pupil access, expected denials, sample reads, the empty pupil dashboard, notifications and logout. Initial requests included a transient session 503 and unexpected 401s during parallel reads. The server logged Auth unavailability. Sequential checks and the repeated concurrent pupil requests passed. The cause remains unconfirmed.
+- Both private buckets passed server upload, byte comparison and anonymous denial with temporary generated images. One follow-up list request failed. Database inventory and repeated API listing confirmed both buckets were empty after cleanup. No activities or results were imported. Removed 14 unused Docker volumes for seven old EduPlay test projects after verification.
+- This verifies the development backend. It excludes hosted Next.js deployment, school runtime permissions, password delivery, load and cloud restore. The full V0–V11 rehearsal above was isolated from this project.
+
+#### Earlier cloud audit
 
 The R0 development project originally had six applied migrations. All six checksums matched revision `d15b024` and Prisma found no pre-upgrade drift. [Reconciliation](supabase-migration.md#r0-development-baseline-reconciliation) preserved these six history records and added the resolved baseline. Prisma reported no model drift and current migration status. This audit preceded the R2 migration.
 

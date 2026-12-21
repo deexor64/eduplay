@@ -2,11 +2,11 @@
 
 Deploy one Next.js application per school. It serves pupils, teachers, administrators and demonstrators, including API routes and server actions. Choose a Docker host, a container platform or a Node.js 24 host with full Next.js support. A static file host cannot run these server operations. Supabase Cloud provides Auth, PostgreSQL and Storage separately. The application container holds no persistent classroom records.
 
-Use synthetic records for evaluation. Progress fixes and live migration checks remain open in the [refactor plan](refactor-plan.md). For development and disposable fixtures use [development setup](development.md).
+Use synthetic records for evaluation. The [local recovery rehearsal](verification.md#r4-evidence) excludes production role checks, hosted mail, capacity testing and school backups. For development and disposable fixtures use [development setup](development.md).
 
 ## Prepare the school's Supabase project
 
-1. Use a dedicated project and a private application schema such as `eduplay`. Keep it outside the schemas exposed by the Data API. Deny schema access to browser roles. Keep the [initial migration](../prisma/migrations/0_init/migration.sql) and its row-level security intact. If the database already contains work, follow the [migration and recovery plan](supabase-migration.md) before applying any migration.
+1. Use a dedicated project and a private application schema such as `eduplay`. Keep it outside the schemas exposed by the Data API. Deny schema access to browser roles. Keep the [initial migration](../prisma/migrations/0_init/migration.sql) and its row-level security intact. If the database already contains work, review [upgrade and recovery requirements](supabase-migration.md#assessment-upgrade) before applying any migration.
 2. Set the Auth site URL to the school's HTTPS origin. Allow that origin's exact `/auth/setup` and `/auth/signin` redirect URLs. Configure email confirmation, recovery emails, SMTP and rate limits. Enable Google in Supabase only if the school uses it.
 3. Create private buckets named `eduplay-profile-photos` and `eduplay-lesson-media`. Limit each to JPEG, PNG and WebP and 5 MiB per file. Leave browser access disabled. The server handles authorized uploads and reads.
 4. Use separate migration and runtime database roles. Follow the [Supabase Prisma connection guide](https://supabase.com/docs/guides/database/prisma) for host and pooler details. URL-encode credentials, use TLS and include the same `schema=eduplay` query parameter in both URLs. Use a direct or session connection on 5432 for migrations. Budget runtime connections across all processes.

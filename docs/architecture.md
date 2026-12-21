@@ -1,6 +1,6 @@
 # EduPlay architecture
 
-This page describes the application through R3.4. The [refactor plan](refactor-plan.md) describes proposed changes. Start at the [product overview](../README.md) for a classroom walkthrough.
+This page describes the application after [R5 cleanup](refactor-plan.md). Start at the [product overview](../README.md) for a classroom walkthrough.
 
 ## Deployment boundary
 
@@ -30,7 +30,7 @@ The route groups `(withnavigator)` and `(nonavigator)` control layout. They do n
 
 ## Development environment
 
-The [development setup](development.md) provisions synthetic Supabase identities, two private buckets and eight Prisma tables. The [initial migration](../prisma/migrations/0_init/migration.sql) enables row-level security on each table. Browser roles have no schema access or policies. Server checks are essential because the development database owner can bypass RLS. Building without settings is supported. Sign-in requires the public URL and publishable key.
+The [development setup](development.md#cloud-development) uses Supabase Cloud for synthetic identities, two private buckets and eight Prisma tables. Local Supabase stacks are reserved for isolated rehearsals. The [initial migration](../prisma/migrations/0_init/migration.sql) enables row-level security on each table. Browser roles have no schema access or policies. Server checks are essential because the development database owner can bypass RLS. Building without settings is supported. Sign-in requires the public URL and publishable key.
 
 ## Identity and permissions
 
@@ -59,7 +59,7 @@ The [Prisma schema](../prisma/schema.prisma) defines eight application models.
 | `Activity.activityID` → `Progress.progressOf` | Identifies the activity. A composite unique index permits one result per pupil and activity. |
 | `Notification` → `NotificationRead` ← `User` | A unique message and user pair records a read receipt. A notification can target a pupil, staff member or group. |
 
-Activity status changes preserve the row. The [scheduled cleanup handler](../src/app/api/crons/cleanup/route.ts) currently returns success without deleting records. Retention rules and dependencies need review before enabling deletion.
+Activity status changes preserve the row. There is no scheduled deletion job. The [recovery rehearsal](supabase-migration.md#v11-local-rehearsal) checks these rows alongside saved work, account links and private objects.
 
 ## Activity lists and progress
 
@@ -82,4 +82,4 @@ The [dashboard](../src/services/progress/progressService.ts) reads the pupil’s
 
 [Uploads](../src/app/api/media/route.ts) use raw image bodies. Active pupils and staff authors can upload their own photos. Only authors can upload lesson media. [Validation](../src/validators/media/image.ts) caps the stream at 5 MiB, checks the declared type against the decoder, limits pixels and re-encodes static JPEG, PNG and WebP files without their original metadata.
 
-Records store a category, Auth ID and random object filename. [PrivateImage](../src/components/shared/PrivateImage.tsx) fetches bytes with a bearer token and revokes the temporary browser URL when done. [Read checks](../src/services/media/access.ts) require the current owner's saved photo or a lesson reference on an authorized activity. Scored picture requests resolve the item against the eligible lesson. Version 1 reviews authorize only image fields in the owner’s server-written snapshot. Unversioned JSON came from pupils, so those reviews still require a matching source lesson reference. Bundled artwork remains local. Legacy remote URLs are preserved in the database and need the [R4 media migration](supabase-migration.md) before display.
+Records store a category, Auth ID and random object filename. [PrivateImage](../src/components/shared/PrivateImage.tsx) fetches bytes with a bearer token and revokes the temporary browser URL when done. [Read checks](../src/services/media/access.ts) require the current owner's saved photo or a lesson reference on an authorized activity. Scored picture requests resolve the item against the eligible lesson. Version 1 reviews authorize only image fields in the owner’s server-written snapshot. Unversioned JSON came from pupils, so those reviews still require a matching source lesson reference. Bundled artwork remains local. Legacy remote URLs are preserved in the database and remain unavailable for display. The fresh installation uses bundled artwork and private object keys.

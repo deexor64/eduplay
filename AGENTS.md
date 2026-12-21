@@ -6,7 +6,7 @@ This guidance applies to the whole repository. EduPlay is an interactive activit
 
 - Read the [README](README.md) for user workflows and [architecture](docs/architecture.md) for the current implementation.
 - For refactoring, find the relevant item in the [refactor plan](docs/refactor-plan.md). Keep changes focused on the requested work. The roadmap describes future work and does not authorize unrelated edits or live migrations.
-- Use [activity contracts](docs/activity-contracts.md) for template or scoring work, [the Supabase plan](docs/supabase-migration.md) for infrastructure work and [verification](docs/verification.md) for acceptance checks.
+- Use [activity contracts](docs/activity-contracts.md) for template or scoring work, [Supabase installation and recovery](docs/supabase-migration.md) for infrastructure work and [verification](docs/verification.md) for acceptance checks.
 - Inspect the working tree before editing. Preserve user changes. Distinguish the checked-in implementation from design proposals when they differ.
 
 ## Repository conventions
@@ -22,7 +22,7 @@ This guidance applies to the whole repository. EduPlay is an interactive activit
 - Use synthetic records and isolated test services. Never commit secrets, real pupil data, private images, account exports or passwords. Keep sensitive values out of logs, test snapshots and reports.
 - Authorize on the server using the verified identity, current status, role and record ownership. Check publication and grade eligibility on pupil reads and submissions. Keep teacher previews separate from pupil attempts.
 - For scoring changes, validate answers and compute marks on the server. Preserve historical grades. Make retries safe and keep practice, preview and sample sessions free of progress writes.
-- Target Supabase Auth, Supabase PostgreSQL and Supabase Storage for all new backend integration work. Use Prisma for application tables initially. Do not require Firebase, Neon or EdgeStore accounts for the new development setup. Treat old integrations as migration references. Test changes with synthetic data in an isolated Supabase environment.
+- Use Supabase Auth, PostgreSQL and private Storage. Keep Prisma migrations limited to the application schema. Preserve legacy readers and stable private media keys.
 
 ## Checks and documentation
 
@@ -30,7 +30,7 @@ Use Node.js 24 and pnpm 10.34.9. Run relevant checks from the root with `pnpm in
 
 Use Biome for formatting and general lint, with ESLint for Next.js rules. Limit formatting to touched files. For packaging changes follow [school deployment](docs/deployment.md) and repeat the container checks. Keep server secrets out of build arguments and the image.
 
-See [development setup](docs/development.md) before working with a database. The cloud development schema is `eduplay_dev`. Use the guarded setup for synthetic fixtures only. Keep the schema private and maintain row-level security on application tables. Do not run reset commands on cloud projects. Routine lint, test and build checks require no remote writes.
+See [development setup](docs/development.md) before working with a database. Use Supabase Cloud for normal development. Keep the synthetic local integration and recovery suites on disposable local stacks with the app on port 3711. Never point those suites at the shared cloud project. V11 requires a second empty project and comparison before sign-in. Keep dumps, manifests and private objects outside the checkout. The development schema is `eduplay_dev`. Use the guarded setup for synthetic fixtures only. Keep the schema private and maintain row-level security on application tables. Do not run reset commands on cloud projects. Routine lint, test and build checks require no remote writes.
 
 For documentation changes, verify relative links, referenced source paths and `git diff --check`. For application changes, run the affected verification scenarios and report what passed, failed or could not be exercised. Do not claim live integration coverage from a build with dummy settings.
 

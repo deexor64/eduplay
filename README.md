@@ -71,7 +71,7 @@ The pupil dashboard summarizes completed scored activities, average score, stron
 
 EduPlay organizes individual activities by grade, subject and section. Class enrolment, assigned sequences of lessons, a teacher gradebook and parent accounts are outside the current feature set. The **Games** button links to a separately configured destination.
 
-**Readiness for school use.** Supabase sign-in and private media are integrated. The server checks scored answers. Use synthetic records until the [refactor plan](docs/refactor-plan.md) and migration checks are complete.
+**Readiness for school use.** Supabase sign-in and private media are integrated. The server checks scored answers. The [recovery rehearsal](docs/verification.md#r4-evidence) used synthetic data. Verify the school’s own access controls, mail delivery, backups and capacity before using pupil records.
 
 ## Inside the project
 
@@ -88,19 +88,19 @@ The application uses Next.js App Router, React, TypeScript and Tailwind CSS. It 
 
 ## Running EduPlay at a school
 
-Each school can run one Next.js app on its own host or a compatible platform. All roles, API routes and server actions ship together. Supabase Cloud provides Auth, PostgreSQL and private Storage. See [school deployment](docs/deployment.md) for Docker Compose, native hosting, configuration and upgrades. Use synthetic data for evaluation while the readiness checks above remain open.
+Each school can run one Next.js app on its own host or a compatible platform. All roles, API routes and server actions ship together. Supabase Cloud provides Auth, PostgreSQL and private Storage. See [school deployment](docs/deployment.md) for Docker Compose, native hosting, configuration and upgrades. Use synthetic data for evaluation.
 
 ## Local development
 
 Use Node.js 24 and pnpm 10.34.9. With pnpm installed or enabled through Corepack, run `pnpm install --frozen-lockfile` followed by `pnpm run dev` to open the homepage. Run `pnpm run lint`, `pnpm run typecheck`, `pnpm test` and `pnpm run build` to verify the baseline.
 
-See the [development guide](docs/development.md) for the isolated test environment and seed commands.
+Development uses Supabase Cloud for sign-in, PostgreSQL and private files. See the [development guide](docs/development.md#cloud-development) for the required settings. Running EduPlay requires no local Supabase stack.
 
 ## Developer documentation
 
 - [Architecture and current behavior](docs/architecture.md) maps a request from the page to the database.
 - [Refactor plan](docs/refactor-plan.md) lists work in dependency order and defines completion criteria.
 - [Activity contracts](docs/activity-contracts.md) explains how to evolve templates and preserve saved answers.
-- [Supabase migration plan](docs/supabase-migration.md) covers historical data transfer and recovery steps.
+- [Supabase installation and recovery](docs/supabase-migration.md) covers fresh installation and a two-project restore.
 - [Verification plan](docs/verification.md) contains local checks and classroom regression scenarios.
 - [Contributor and agent guidance](AGENTS.md) explains how to work in the repository.

@@ -1,6 +1,6 @@
 # EduPlay refactor plan
 
-**Status** — R0 through R3.4 verified locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R4 verified locally on 21 December 2026. R5 is pending.
+**Status** — R0 through R3.4 verified locally on 20 December 2026. See [verification evidence](verification.md) and [development setup](development.md). R4 and R5 verified locally on 21 December 2026. The separate R5 app image check remains open.
 
 **Goal** — Preserve the three classroom activities and their saved history while making pupil access, assessment and a Supabase transition independently testable. Keep the current Next.js application and incrementally replace the parts that need work.
 
@@ -74,10 +74,10 @@ R4 and R5 use only synthetic accounts, records and files in isolated environment
 
 ## R5 · Finish cleanup and verify reproducibility
 
-- [ ] **R5.1** Remove any remaining obsolete provider adapters, dependencies, configuration entries and jobs from the repository. Retain recovery evidence and compatibility with saved activity formats.
-- [ ] **R5.2** Update the README, architecture, agent guidance and local setup. Follow the documented setup in a fresh isolated environment and run V0–V11 with synthetic data only.
+- [x] **R5.1** Remove any remaining obsolete provider adapters, dependencies, configuration entries and jobs from the repository. Retain recovery evidence and compatibility with saved activity formats.
+- [x] **R5.2** Update the README, architecture, agent guidance and local setup. Follow the documented setup in a fresh isolated environment and run V0–V11 with synthetic data only.
 
-**Exit** — The documented setup reproduces the application and all selected workflows pass without the retired services.
+**Exit verified locally** — [R5 evidence](verification.md#r5-evidence) covers V0–V11 on a fresh native build and two disposable Supabase projects. The separate Docker build timed out during dependency download.
 
 ## Decisions to record before implementation reaches them
 

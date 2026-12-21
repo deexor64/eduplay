@@ -1,6 +1,6 @@
 # Development setup
 
-EduPlay uses Node.js 24, pnpm 10.34.9 and a dedicated Supabase Cloud project. Next.js runs on your computer. No additional Docker containers are needed. Keep synthetic data separate from classroom data.
+Use Node.js 24 and pnpm 10.34.9. Run Next.js against the dedicated Supabase Cloud development project for Auth, PostgreSQL and private Storage. Normal development needs no local Supabase containers or volumes. Keep synthetic data separate from classroom data.
 
 ## Check the application locally
 
@@ -23,7 +23,11 @@ For a production-style launch after building, run `pnpm start`. See [school depl
 
 The unit suite includes [V8 and V9](verification.md) as required regressions. It uses synthetic data and stubbed database calls.
 
-## Prepare an isolated Supabase project
+## Cloud development
+
+The existing development project uses the private `eduplay_dev` schema. With the matching cloud settings in your private `.env`, run `pnpm exec prisma migrate status` and `pnpm run dev`. The site URL is the Next.js origin. It can be localhost while all three backend services run in the cloud. Leave the existing accounts, buckets and templates in place. See [cloud verification](verification.md#cloud-verification).
+
+### Bootstrap a new development project
 
 Use these steps only to bootstrap a dedicated development project. The confirmed EduPlay cloud project has already been initialized. A Supabase project can label its default branch Production even when the project is used exclusively for development. Never run the seed against a school database.
 
@@ -58,12 +62,14 @@ To add a Grade 2 pupil and a teacher to a synthetic development project, supply 
 
 ## Optional local integration suite
 
-Use a disposable Supabase CLI stack with Docker for [the local checks](../tests/local-supabase.ts). It writes synthetic accounts, deliberately inconsistent profiles, lessons, submissions and media. Do not use the cloud project for this suite.
+Only recreate a disposable CLI stack for isolated testing. Never point fixture or recovery tests at the shared cloud database. Use Docker for [the local checks](../tests/local-supabase.ts). It writes synthetic accounts, deliberately inconsistent profiles, lessons, submissions and media. Do not use the cloud project for this suite.
 
-1. Initialize a separate local Supabase project with the CLI. Use API port 57321, database port 57322 and Mailpit port 57324. Set the Auth site URL to `http://127.0.0.1:3711` and allow `http://127.0.0.1:3711/auth/setup`. Enable email recovery and allow enough local mail for the test. Start the local stack with Auth, Storage and Mailpit.
-2. In a private shell, set the five required settings from [.env.example](../.env.example) using the local stack's settings. Use `http://127.0.0.1:57321`, the CLI database URL on 127.0.0.1 with `?schema=eduplay_dev`, the local publishable and secret keys, and the site URL above. Keep secrets out of command history. The local guard rejects cloud URLs.
-3. Run `pnpm run setup:dev --project=local`, `pnpm run seed:dev --project=local` and the setup again before adding any non-seed records. The seed deliberately stops if unexpected identities exist.
-4. With these same variables run `pnpm run build` and `pnpm start -p 3711 -H 127.0.0.1`. Run `pnpm run test:local` in a second shell using the same local settings. The suite uses generated local sessions and leaves synthetic data in this disposable stack. Stop the local server and stack when done. Rebuild with your regular settings before using the application again.
+1. Use a clean copy without environment files and a private shell with no inherited service settings. Outside the checkout run `supabase init` in a new directory with a unique name. Confirm the project ID has no existing containers or volumes. The rehearsal used CLI 3.6.0 with PostgreSQL 17.12.0.006 and Docker. Check the CLI version and cached image tags first. A different CLI may download different service images.
+2. Use API port 57321, database port 57322 and Mailpit port 57324. Set the Auth site URL to `http://127.0.0.1:3711` and allow `http://127.0.0.1:3711/auth/setup`. Also allow the sign-in URL at that origin. Enable email confirmations and recovery. For this local stack set the hourly email limit to 100 and sign-in limit to 200. Run `supabase start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,supavisor,realtime` from the project directory. Confirm Auth, Storage and Mailpit are running.
+3. In a private shell, set the five required settings from [.env.example](../.env.example) using the local stack's settings. Use `http://127.0.0.1:57321`, the CLI database URL on 127.0.0.1 with `?schema=eduplay_dev`, the local publishable and secret keys, and the site URL above. Keep secrets out of command history. The local guard rejects cloud URLs. Keep CLI status output private. In the app checkout run `pnpm exec prisma validate` with the local settings.
+4. Run `pnpm run setup:dev --project=local`, `pnpm run seed:dev --project=local` and the setup again before adding any non-seed records. The seed deliberately stops if unexpected identities exist.
+5. For browser checks add the optional accounts as described in [browser sign-in](#browser-sign-in-regression) before proceeding. Run `pnpm run build` with only the public settings. Restore the local server settings and run `pnpm start -p 3711 -H 127.0.0.1`. In a second shell with local settings run `pnpm run test:login`, `pnpm run test:local` and `pnpm exec tsx tests/local-assessment.ts` in order for V1–V10. Supply the demo password only to the browser checks and the optional seed. The suite uses generated local sessions and leaves synthetic data in this disposable stack.
+6. For V11 continue to [capture and restore](supabase-migration.md#v11-local-rehearsal) before cleanup. Otherwise stop the local server and stack when done. Rebuild with your regular settings before using the application again.
 
 ### Browser sign-in regression
 
@@ -71,7 +77,6 @@ For [the login check](../tests/local-login.ts), use the disposable local stack a
 
 Use `pnpm exec playwright-core install chromium` or set `BROWSER_TEST_PATH` to a compatible Chromium executable. With the local production server running on port 3711, run `pnpm run test:login` in the test shell. It uses the real login form with a failed attempt, pupil sign-in, reload, logout and teacher sign-in. It also simulates a denied session and a temporary service outage. It restricts browser requests to the local app and Supabase API. Run `pnpm run test:local` after the login check. Neither suite requires browser access to a server key.
 
-
 ### Browser assessment regression
 
-With the same disposable demo profiles, local settings and Chromium as the login check, run `pnpm exec tsx tests/local-assessment.ts` from the repository root while the local build is serving port 3711. Run it separately from `pnpm run test:local`, which temporarily changes sample metadata. Both suites create synthetic records. The [browser suite](../tests/local-assessment.ts) uses [classroom checks](../tests/local-usability.ts) for all three editors, both libraries, keyboard and emulated touch input. It also checks failed saves, repeated reads and review. The [HTTP suite](../tests/local-supabase.ts) checks transaction rollback, simultaneous submissions, changed template metadata and pupil-specific reports. Use the first run on a fresh stack for the empty dashboard and exact weighted totals. Later runs retain previously created records. Stop the test server and local stack afterward.
+With the same disposable demo profiles, local settings and Chromium as the login check, run `pnpm exec tsx tests/local-assessment.ts` from the repository root while the local build is serving port 3711. Run it separately from `pnpm run test:local`, which temporarily changes sample metadata. Both suites create synthetic records. The [browser suite](../tests/local-assessment.ts) uses [classroom checks](../tests/local-usability.ts) for all three editors, both libraries, keyboard and emulated touch input. It also checks failed saves, repeated reads and review. The [HTTP suite](../tests/local-supabase.ts) checks transaction rollback, simultaneous submissions, changed template metadata and pupil-specific reports. Use the first run on a fresh stack for the empty dashboard and exact weighted totals. Later runs retain previously created records. Keep the source available until any recovery checks finish.
